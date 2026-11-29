@@ -41,7 +41,7 @@ import { LOGROS } from './datos/progreso';
 import { dibujarFruta } from './arte/frutas';
 import { FRUTAS } from './datos/frutas';
 import { formatoDoblones } from './mundo/cronica';
-import { duelosRecibidos, guardarAhora, marcarJugando, marcarDuelosVistos, misDuelosDeHoy, registrarDuelo } from './servidor';
+import { estado as estadoServidor, duelosRecibidos, guardarAhora, marcarJugando, marcarDuelosVistos, misDuelosDeHoy, registrarDuelo } from './servidor';
 import {
   BANDOS, MARES, META_COMUNIDAD, cerrarSesion, cuentaActual, elegirActivo, firmarPacto, marActual,
   personajeActivo, personajes, type Bando,
@@ -991,6 +991,13 @@ function abrirEvento() {
   dlg.showModal();
 }
 $('#chip-evento').addEventListener('click', abrirEvento);
+// Si algo falla al dibujar el mapa, el mapa sigue funcionando; al Creador se le enseña el error exacto para poder arreglarlo
+window.addEventListener('opw-fallo', (e) => {
+  const d = (e as CustomEvent<{ donde: string; mensaje: string; pila: string }>).detail;
+  if (estadoServidor.perfil?.rol !== 'creador') return;
+  const linea = d.pila.split('\n').find((l) => l.includes('.js')) ?? '';
+  aviso(`⚠ Fallo en el mapa (${d.donde}): ${d.mensaje} ${linea.trim().slice(-80)} — mándale una captura a Claude.`);
+});
 setInterval(pintarEvento, 15_000);
 
 /** Las órdenes directas de la ficha. */

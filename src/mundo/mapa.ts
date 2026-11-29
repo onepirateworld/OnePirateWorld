@@ -68,6 +68,17 @@ const hash = (x: number, y: number) => {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 };
 
+/** Avisa (una vez por tipo de fallo) para poder arreglarlo; el mapa sigue funcionando. */
+const fallosVistos = new Set<string>();
+function avisarFallo(donde: string, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  const clave = donde.replace(/ .*/, '') + msg;
+  if (fallosVistos.has(clave)) return;
+  fallosVistos.add(clave);
+  console.error('[mapa]', donde, e);
+  window.dispatchEvent(new CustomEvent('opw-fallo', { detail: { donde, mensaje: msg, pila: e instanceof Error ? e.stack ?? '' : '' } }));
+}
+
 export function crearMapa(
   contenedor: HTMLElement,
   islas: IslaMundo[],
@@ -296,9 +307,10 @@ export function crearMapa(
 
     // Personajes y barcos
     const escGlobal = Math.min(2, Math.max(0.34, k / 230));
-    const marcadores = opciones.marcadores();
+    let marcadores: Marcador[] = [];
+    try { marcadores = opciones.marcadores(); } catch (e) { avisarFallo('marcadores', e); }
     let yo: { x: number; y: number; alto: number } | null = null;
-    for (const m of marcadores) {
+    for (const m of marcadores) try {
       const pos = m.posicion;
       let [x, y] = aPantalla(pos.lat, pos.lon);
       const isla = pos.islaId !== undefined && !pos.navegando ? islas[pos.islaId] : null;
@@ -345,13 +357,13 @@ export function crearMapa(
       }
       if (m.id === siguiendo) yoPantalla = { x, y: y - 16 };
       if (m.esMio && yo) etiqueta('yo', `<span class="pin-yo">Tú · ${m.nombre}${m.actividad ? ` · ${m.actividad}` : ''}</span>`, yo.x, yo.y - yo.alto - 6, 'etq-yo');
-    }
+    } catch (e) { avisarFallo(`personaje ${m.id}`, e); }   // uno que falle no rompe a los demás
 
     // Sombras suaves y luego todo ordenado de atrás hacia delante
     ctx.fillStyle = 'rgba(18, 20, 40, 0.28)';
     for (const [x, y, rx] of sombras) { ctx.beginPath(); ctx.ellipse(x, y, rx, rx * 0.35, 0, 0, Math.PI * 2); ctx.fill(); }
     capas.sort((a, b) => a.y - b.y);
-    for (const c of capas) c.pintar();
+    for (const c of capas) { try { c.pintar(); } catch (e) { avisarFallo('capa', e); } }
 
     for (const [id, el] of pool) if (!usadas.has(id)) { el.remove(); pool.delete(id); }
     // Seguir al personaje: la cámara se acerca poco a poco a su posición
@@ -365,8 +377,9 @@ export function crearMapa(
 
   function bucle() {
     if (!vivo) return;
-    dibujar(performance.now());
+    // Primero se pide el siguiente cuadro: si algo falla al dibujar este, el mapa NO se queda pegado
     requestAnimationFrame(bucle);
+    try { dibujar(performance.now()); } catch (e) { avisarFallo('mapa', e); }
   }
 
   // --- Interacción: arrastrar, rueda y pellizco
