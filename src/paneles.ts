@@ -22,6 +22,7 @@ import { cronica, frutasDelMar, formatoDoblones, haceCuanto, rangoDe, recompensa
 import { icono } from './iconos';
 import { CODIGOS, ESTILOS, MAX_CODIGO, fotoBase, objetivosReales, progresoObjetivo, type Codigo, type Estilo } from './mundo/objetivos';
 import { armaDeEstilo } from './datos/arsenal';
+import { ARBOLES, escalonesPendientes } from './datos/arbol';
 import { REQUISITOS, estadoPrenda } from './datos/vestuario';
 import { OPCIONES } from './arte/personajes';
 import { CARGOS, NIVEL_FUNDAR, banderaDe, bonoTripulacion, botsDeTripulaciones, resumenTripulacion, tripulacionDe, tripulacionesDelMar, type Cargo } from './mundo/tripulaciones';
@@ -811,6 +812,16 @@ export function crearPaneles(acc: Acciones) {
           <li><b>⚔ Pelear</b>: busca un rival en la isla donde está.</li>
           <li><b>💪 Entrenar</b>, <b>🔍 Explorar</b> (oro y rumores de frutas) y <b>💤 Descansar</b>.</li></ul>
           <p>El botón <b>◎</b> te lleva hasta tu personaje en el mapa.</p>`)}
+        ${sec('arbol', '🌳 Árbol de técnicas', `<p>Cada estilo de combate (espadachín, luchador, tirador, navegante, médico, cocinero, científico) tiene su <b>árbol de técnicas</b> con 4 escalones: niveles <b>5, 12, 20 y 30</b>.</p>
+          <p>En cada escalón eliges <b>una de dos ramas</b> (por ejemplo, Velocidad o Fuerza) y la otra se cierra para siempre: así no hay dos personajes iguales. Las eliges en <b>Arsenal → 🌳 Árbol</b>, y en combate salen con el botón verde <b>«Estilo»</b>. Las de espadachín, luchador y tirador necesitan esa arma en la mano.</p>`)}
+        ${sec('eventos', '🌍 Eventos del mundo', `<p>Cada pocas horas pasa algo en todo el mar a la vez, y lo ves arriba en una pastilla morada. Tócala para ver qué es y cuánto queda:</p>
+          <ul><li>⛈ <b>Gran tormenta</b>: viajes más lentos, pero entrenar da +50% de experiencia.</li>
+          <li>🌬 <b>Viento a favor</b>: viajes un 30% más rápidos.</li>
+          <li>⚓ <b>La Flota de la Marina</b>: vencer marines da +50% de recompensa; los marines ganan +50% de méritos.</li>
+          <li>💰 <b>Tesoro a la vista</b>: explora la isla del tesoro y llévate tu parte.</li>
+          <li>👻 <b>El Barco Fantasma</b>: pelea en su isla contra el Capitán Fantasma para un gran botín.</li>
+          <li>🎉 <b>Fiesta en los puertos</b>: descansar da experiencia (más en islas con taberna).</li></ul>
+          <p>Los premios de cada evento se cobran una vez, y tu personaje también los aprovecha solo mientras no juegas.</p>`)}
         ${sec('objetivos', '✦ Objetivos y momentos clave', `<p>En «Mi pirata» eliges un <b>objetivo</b> (hacerse fuerte, encontrar una fruta, formar tripulación, hacer fortuna…). Tiene pasos que se marcan solos con ✓ cuando los cumples, y tu personaje se esfuerza en ellos.</p>
           <p>Cuando pasa algo importante se enciende el <b>✦ de tu ficha</b>: un <b>momento clave</b>. Por ejemplo, cobrar la recompensa de un objetivo cumplido (experiencia y doblones) o decidir si te comes una fruta.</p>
           <p>A veces a tu personaje <b>le pasan cosas y te pregunta qué hacer</b>: un náufrago pidiendo ayuda, un cofre con trampa, un soborno, una traición en la tripulación, un reto de honor, un mapa del tesoro dudoso… Cada decisión tiene consecuencias (doblones, experiencia, méritos, ¡o quedarte sin tripulación!). Si no contestas en <b>12 horas</b>, decide él solo según su carácter, aunque tengas el juego cerrado.</p>
@@ -935,7 +946,24 @@ export function crearPaneles(acc: Acciones) {
       <div class="mejoras">${(Object.keys(MEJORA_POR_PUNTO) as Estadistica[]).map((k) => `
         <div class="mejora"><b>${k[0].toUpperCase() + k.slice(1)}</b><small>${MEJORA_POR_PUNTO[k].texto} por punto</small><em>${a.mejoras[k]} puntos</em>
           <button class="mini-boton" data-punto="${k}" ${libres > 0 || p.creador ? '' : 'disabled'}>+1</button></div>`).join('')}</div>`;
-    const pest = [['equipo', 'Equipo', equipo], ['tienda', 'Tienda', tienda], ['forja', 'Forja', forja], ['habilidades', 'Habilidades', habilidades], ['mejoras', 'Mejoras', mejoras]];
+    const arbol = (() => {
+      if (!p.estilo) return '<p class="vacio">Primero elige tu estilo de combate en «Mi pirata».</p>';
+      const e = ESTILOS[p.estilo as Estilo], ar = ARBOLES[p.estilo as Estilo];
+      const elegidas = p.arbol ?? [];
+      return `<p class="nota-hoja">${e.icono} <b>${e.nombre}</b>. En cada escalón eliges <b>una de las dos ramas para siempre</b>. Las técnicas salen en el combate con el botón <b>«Estilo»</b>${ar.requiere ? ` (con ${ar.requiere === 'pistola' ? 'una pistola' : ar.requiere === 'espada' ? 'una espada' : 'los puños'} en la mano)` : ''}.</p>
+        <ol class="arbol">${ar.escalones.map((es) => {
+          const hecha = es.opciones.find((o) => elegidas.includes(o.t.id));
+          const abierto = p.nivel >= es.nivel || p.creador;
+          return `<li class="escalon ${abierto ? '' : 'cerrado'}"><span class="escalon-nivel">Nv. ${es.nivel}</span><div class="ramas">${es.opciones.map((o) => {
+            const estado = hecha ? (hecha === o ? 'elegida' : 'descartada') : abierto ? 'libre' : 'bloqueada';
+            return `<div class="rama ${estado}"><span class="tipo-hab">${esc(o.rama)}</span><b>${esc(o.t.nombre)}</b><small>${esc(o.t.descripcion)}</small>
+              <small>${o.t.poder ? `Poder ${o.t.poder}${o.t.golpes ? ` ×${o.t.golpes}` : ''}` : 'Apoyo'} · ${o.t.energia ? `${o.t.energia} energía` : 'gratis'}</small>
+              ${estado === 'libre' ? `<button class="mini-boton" data-rama="${o.t.id}">Elegir</button>` : estado === 'elegida' ? '<em>✓ Aprendida</em>' : estado === 'bloqueada' ? `<em>🔒 Nivel ${es.nivel}</em>` : ''}</div>`;
+          }).join('')}</div></li>`;
+        }).join('')}</ol>`;
+    })();
+    const pendientesArbol = escalonesPendientes(p.estilo, p.creador ? 99 : p.nivel, p.arbol).length;
+    const pest = [['equipo', 'Equipo', equipo], ['arbol', `🌳 Árbol${pendientesArbol ? ` (${pendientesArbol})` : ''}`, arbol], ['tienda', 'Tienda', tienda], ['forja', 'Forja', forja], ['habilidades', 'Habilidades', habilidades], ['mejoras', 'Mejoras', mejoras]];
     return {
       titulo: 'Arsenal',
       html: `<div class="pestanas-hoja">${pest.map(([id, t]) => `<button class="${id === pestanaArsenal ? 'sel' : ''}" data-filtro="${id}">${t}</button>`).join('')}</div>
@@ -947,6 +975,16 @@ export function crearPaneles(acc: Acciones) {
           const b = (e.target as HTMLElement).closest('button');
           if (!b || b.disabled || b.dataset.filtro) return;
           const d = b.dataset;
+          if (d.rama) {
+            const t = ARBOLES[p.estilo as Estilo]?.escalones.flatMap((x) => x.opciones).find((o) => o.t.id === d.rama);
+            if (!t || !confirm(`¿Aprender «${t.t.nombre}»? La otra rama de este escalón se cierra para siempre.`)) return;
+            const nuevoArbol = [...(p.arbol ?? []), t.t.id];
+            actualizarPersonaje({ ...p, arbol: nuevoArbol });
+            if (!escalonesPendientes(p.estilo, p.creador ? 99 : p.nivel, nuevoArbol).length) document.querySelector('#btn-arbol')?.remove();
+            acc.aviso(`🌳 ¡${p.nombre} aprende ${t.t.nombre}! Úsala en combate con el botón «Estilo».`);
+            abrir('arsenal', false);
+            return;
+          }
           const n: Arsenal = structuredClone(a);
           let gasto = 0, msg = '';
           if (d.comprar) { const x = arma(d.comprar); n.armas[x.id] = 1; gasto = x.precio; msg = `Has comprado: ${x.nombre}.`; }

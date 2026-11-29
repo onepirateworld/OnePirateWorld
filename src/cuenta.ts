@@ -63,6 +63,10 @@ export interface PersonajeGuardado {
   /** Momento clave pendiente de decidir, y el día del último (uno al día como mucho). */
   momento?: import('./mundo/momentos').Momento;
   momentoDia?: string;
+  /** Técnicas elegidas en el árbol de su estilo. */
+  arbol?: string[];
+  /** Eventos del mundo en los que ya cobró premio. */
+  eventos?: string[];
   /** Islas de los maestros con los que ya entrenó. */
   maestros?: number[];
   /** Logros conseguidos (para siempre). */

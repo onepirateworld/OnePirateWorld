@@ -8,6 +8,7 @@ import { ZONAS } from './geografia';
 import { PISTAS_NECESARIAS, nombreFruta, oirRumor } from './busqueda';
 import { cargoDe, tripulacionDe } from './tripulaciones';
 import { sumar, tieneCodigo } from './objetivos';
+import { eventoDe, hayEvento, marcarCobrado, multViaje, oroTesoro, yaCobrado } from './eventos';
 import { entrenarConMaestro, quizaMomento, resolverMomento } from './momentos';
 import { personajes, personajesDeOtros } from '../cuenta';
 
@@ -70,7 +71,7 @@ export function nuevaAccion(p: PersonajeGuardado, tipo: TipoAccion, desde: numbe
   if (tipo === 'viajar' && destino) {
     const origen = islaDePersonaje(p);
     const navegante = (cargoDe(p) === 'navegante' ? 0.9 : 1) * (p.estilo === 'navegante' ? 0.9 : 1);
-    return { tipo, desde, hasta: desde + Math.round(segundosViaje(origen, destino) * VELOCIDAD_BARCO[p.barco ?? 'barca'] * navegante * 1000), origen: origen.id, destino: destino.id, mandada };
+    return { tipo, desde, hasta: desde + Math.round(segundosViaje(origen, destino) * VELOCIDAD_BARCO[p.barco ?? 'barca'] * navegante * multViaje(p, desde) * 1000), origen: origen.id, destino: destino.id, mandada };
   }
   return { tipo, desde, hasta: desde + DURACION[tipo as Exclude<TipoAccion, 'viajar'>] * 1000, mandada };
 }
@@ -147,7 +148,7 @@ function terminar(p: PersonajeGuardado, a: AccionPersonaje, r: () => number): { 
       p = sumar(p, 'entrenos');
       const maestro = entrenarConMaestro(p, a.hasta);
       p = maestro.p;
-      const xp = Math.round((30 + p.nivel * 5) * (p.rasgos.includes('inteligente') ? 1.25 : 1) * (tieneCodigo(p, 'madrugador') ? 1.1 : 1) * maestro.multiplicador);
+      const xp = Math.round((30 + p.nivel * 5) * (p.rasgos.includes('inteligente') ? 1.25 : 1) * (tieneCodigo(p, 'madrugador') ? 1.1 : 1) * maestro.multiplicador * (hayEvento(p, 'tormenta', a.hasta) ? 1.5 : 1));
       const g = ganarXp(p, xp, a.hasta);
       p = g.p;
       resumen = maestro.texto ?? (g.subidas ? `entrenó duro y subió a nivel ${p.nivel}` : g.xp ? `entrenó${maestro.multiplicador > 1 ? ' con el maestro' : ''} (+${g.xp} de experiencia)` : undefined);
@@ -156,6 +157,16 @@ function terminar(p: PersonajeGuardado, a: AccionPersonaje, r: () => number): { 
     }
     case 'explorar': {
       p = sumar(p, 'exploraciones');
+      // Evento «Tesoro a la vista»: quien explora esa isla se lleva su parte (una vez)
+      const ev = eventoDe(p, a.hasta);
+      if (ev?.tipo === 'tesoro' && ev.isla?.id === isla.id && !yaCobrado(p, ev) && !p.creador) {
+        const oro = oroTesoro(p.nivel);
+        p = { ...marcarCobrado(p, ev), doblones: p.doblones + oro };
+        resumen = `¡encontró el tesoro de ${isla.nombre}: ${oro} doblones!`;
+        registro.push([a.hasta, `Encontró su parte del tesoro desenterrado en ${isla.nombre}: ${oro} doblones.`]);
+        p = ganarXp(p, 10, a.hasta).p;
+        break;
+      }
       const tirada = r() * (p.rasgos.includes('curioso') ? 1.3 : 1);
       if (tirada > 0.5) {
         const g = ganarOro(p, Math.round((5 + Math.floor(r() * 25)) * (tieneCodigo(p, 'buscatesoros') ? 1.2 : 1)), a.hasta);
@@ -181,6 +192,15 @@ function terminar(p: PersonajeGuardado, a: AccionPersonaje, r: () => number): { 
       p = sumar({ ...p, islaId: destino.id }, 'viajes');
       resumen = `llegó a ${destino.nombre}`;
       registro.push([a.hasta, `Desembarcó en ${destino.nombre} (${nombreZona(destino.zona)}).`]);
+      break;
+    }
+    case 'descansar': {
+      // Evento «Fiesta en los puertos»: descansar da experiencia
+      if (hayEvento(p, 'fiesta', a.hasta)) {
+        const g = ganarXp(p, Math.round((15 + 3 * p.nivel) * (isla.especial === 'taberna' ? 1.5 : 1)), a.hasta);
+        p = g.p;
+        if (g.xp) { resumen = `se fue de fiesta en ${isla.nombre} (+${g.xp} de experiencia)`; registro.push([a.hasta, `Bailó y cantó en la fiesta del puerto de ${isla.nombre}.`]); }
+      }
       break;
     }
     default: break;

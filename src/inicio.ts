@@ -19,6 +19,8 @@ import { iniciar as iniciarServidor } from './servidor';
 import { contarVictoria, ganarOro, ganarXp, volverConTripulacion } from './mundo/vida';
 import { premioObjetivo, progresoObjetivo, sumar, tieneCodigo } from './mundo/objetivos';
 import { banderaDe, bonoTripulacion, botsDeTripulaciones, cargoDe, tripulacionDe, tripulacionesDelMar } from './mundo/tripulaciones';
+import { EVENTOS, eventoActual, eventoDe, hayEvento, marcarCobrado, premioFantasma, proximoEvento, yaCobrado, type EventoMundo } from './mundo/eventos';
+import { escalonesPendientes } from './datos/arbol';
 import { defMomento, esMaestro, nombreMaestro, resolverMomento } from './mundo/momentos';
 import { TEXTO_ACCION, avanzarVida, islasCercanas, mandar, posicionPersonaje, segundosViaje } from './mundo/vida';
 import { ZONAS } from './mundo/geografia';
@@ -139,6 +141,7 @@ function pintar() {
         ${p.creador ? '<span class="insignia creador-ins">Creador</span>' : ''}
         <span class="insignia oro">${icono('moneda', '#f2b63d')} ${p.creador ? '∞' : p.doblones}</span>
         <span class="insignia">Nv. ${p.nivel}</span>
+        ${escalonesPendientes(p.estilo, p.creador ? 0 : p.nivel, p.arbol).length ? '<button class="insignia puntos-libres" id="btn-arbol">🌳 Nueva técnica</button>' : ''}
         ${!p.creador && puntosLibres(p.nivel, arsenalDe(p)) > 0 ? `<button class="insignia puntos-libres" id="btn-puntos">💪 ${puntosLibres(p.nivel, arsenalDe(p))} puntos</button>` : ''}
       </span>
       <button class="ficha-lugar" id="ficha-lugar">${icono('diana', '#f2b63d')} <span id="ficha-lugar-texto">En ${esc(islaDePersonaje(p).nombre)} · ${esc(nombreZona(islaDePersonaje(p).zona))}</span></button>`;
@@ -263,6 +266,7 @@ $('#btn-localizar').innerHTML = icono('diana', '#f2b63d');
 $('#btn-localizar').addEventListener('click', localizar);
 document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#ficha-lugar')) localizar(); });
 document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#btn-puntos')) paneles.abrirArsenal('mejoras'); });
+document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#btn-arbol')) paneles.abrirArsenal('arbol'); });
 document.addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('#btn-hoja')) { const p = personajeActivo(); if (p) abrirCartel(p); } });
 const paneles = crearPaneles({
   aviso, localizar: () => localizar(), abrirPerfil: () => abrirPerfil(), abrirMares: () => abrirMares(),
@@ -299,6 +303,7 @@ await iniciarServidor(marActual());
 if (volviendoDelCorreo) history.replaceState(null, '', location.pathname + location.search);
 const migrados = migrarLocales();
 pintar();
+pintarEvento();
 // Quita la portada con el logo (se deja ver al menos un momento)
 {
   const carga = document.querySelector<HTMLElement>('#portada-carga');
@@ -411,18 +416,19 @@ function encuentroAutomatico(p: PersonajeGuardado) {
   pelearCon(rival, `¡${quien} te ha visto! ${rival.nombre} te corta el paso.`);
 }
 
-async function pelearCon(bot: Bot, motivo: string, guardian = false, entrenamiento = false) {
+async function pelearCon(bot: Bot, motivo: string, guardian = false, entrenamiento = false, fantasma?: EventoMundo) {
   const p = personajeActivo();
   if (!p || combatiendo) return;
   combatiendo = true;
   let h = 0; for (const ch of bot.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   // Enemigos adaptados: cerca de tu nivel para que un personaje nuevo pueda ganar
-  const nivelRival = guardian ? nivelGuardian(p.nivel) : Math.max(1, p.nivel + (h % 3) - 1);
+  const nivelRival = guardian ? nivelGuardian(p.nivel) : fantasma ? p.nivel + 2 : Math.max(1, p.nivel + (h % 3) - 1);
   const jugador = crearLuchador({ nombre: p.nombre, bando: p.bando, aspecto: p.aspecto, nivel: p.nivel, rasgos: p.rasgos, arsenal: arsenalDe(p), fruta: p.fruta, creador: p.creador, bolsa: bolsaDe(p) });
   const extra = ventajasTripulacion(jugador, p);
   const frutaBot = [...frutasDelMar(marActual(), [...personajes(), ...personajesDeOtros()].filter((x) => x.mar === marActual() && x.fruta).map((x) => x.fruta!)).entries()].find(([, id]) => id === bot.id)?.[0];
   const rival = crearLuchador({ nombre: bot.nombre, bando: bot.bando, aspecto: bot.aspecto, nivel: nivelRival, rasgos: bot.rasgos, arsenal: arsenalBot(nivelRival + (guardian ? 4 : 0), azar(h)), fruta: guardian ? undefined : frutaBot });
   if (guardian) { rival.vidaMax = Math.round(rival.vidaMax * 1.6); rival.vida = rival.vidaMax; }
+  if (fantasma) { rival.vidaMax = Math.round(rival.vidaMax * 1.8); rival.vida = rival.vidaMax; }
   // Furia revolucionaria: desde nivel 10, los revolucionarios golpean mucho más fuerte a piratas y marines
   const furia = p.bando === 'revolucionario' && p.nivel >= NIVEL_FURIA && bot.bando !== 'revolucionario';
   if (furia) { jugador.fuerza *= 1 + BONO_FURIA; jugador.tecnica *= 1 + BONO_FURIA; motivo += ' ¡Furia revolucionaria: +50% de daño!'; }
@@ -450,6 +456,16 @@ async function pelearCon(bot: Bot, motivo: string, guardian = false, entrenamien
         lineas.push(`¡${yo.nombre} gana el combate!`, go.oro || gx.xp ? `+${gx.xp} de experiencia y +${go.oro} doblones.` : 'Hoy ya no ganas más premios: vuelve mañana.');
         if (v.premio === false && (go.oro || gx.xp)) lineas.push('Has llegado al límite de victorias con premio por hoy.');
         if (gx.subidas) lineas.push(`¡${yo.nombre} sube a nivel ${nivel}! Tienes ${3 * gx.subidas} puntos de mejora nuevos: úsalos en el Arsenal.`);
+        if (fantasma) {
+          const pr = premioFantasma(yo.nivel);
+          tmp = marcarCobrado(tmp, fantasma);
+          let nv = tmp.nivel, x = (tmp.xp ?? 0) + pr.xp;
+          while (x >= 50 * nv * nv && nv < 80) { x -= 50 * nv * nv; nv++; }
+          tmp = { ...tmp, nivel: nv, xp: x, doblones: tmp.creador ? tmp.doblones : tmp.doblones + pr.oro };
+          ({ nivel, xp, doblones } = { nivel: tmp.nivel, xp: tmp.xp ?? 0, doblones: tmp.doblones });
+          lineas.push(`👻 ¡El Capitán Fantasma se deshace en niebla! Botín: +${pr.xp.toLocaleString('es-ES')} de experiencia y +${pr.oro} doblones.`);
+          registro.push([Date.now(), `Venció al Capitán Fantasma junto a ${isla.nombre}.`]);
+        }
         if (guardian) {
           frutaGanada = true;
           tmp = { ...tmp, busqueda: tmp.busqueda ? { ...tmp.busqueda, vencido: true } : undefined };
@@ -459,7 +475,7 @@ async function pelearCon(bot: Bot, motivo: string, guardian = false, entrenamien
           if (gr.sube) lineas.push(`La noticia corre: tu recompensa sube ${formatoDoblones(gr.sube)}.`);
         } else if (v.premio && yo.bando !== 'marine') {
           // Piratas y revolucionarios: cada victoria hace crecer la recompensa (más contra la Marina)
-          const gr = ganarRecompensa(tmp, Math.round(recompensaPorVictoria(nivelRival, bot.bando === 'marine') * honor(yo))); tmp = gr.p;
+          const gr = ganarRecompensa(tmp, Math.round(recompensaPorVictoria(nivelRival, bot.bando === 'marine') * honor(yo, bot.bando === 'marine'))); tmp = gr.p;
           if (gr.sube) lineas.push(`Tu recompensa sube ${formatoDoblones(gr.sube)}: ahora ${formatoDoblones(tmp.recompensa ?? 0)} doblones.`);
           else lineas.push('Hoy la Marina ya no sube más tu recompensa.');
         } else if (v.premio && yo.bando === 'marine' && bot.bando !== 'marine') {
@@ -519,10 +535,11 @@ function avisarDesbloqueos(p: PersonajeGuardado) {
 // --- Ventajas de la tripulación en combate --------------------------------------
 type Lucha = ReturnType<typeof crearLuchador>;
 /** Multiplicador de recompensa o méritos por el código «No ataca a los débiles». */
-const honor = (p: PersonajeGuardado) => (tieneCodigo(p, 'no-debiles') ? 1.1 : 1);
+const honor = (p: PersonajeGuardado, contraMarine = p.bando === 'marine') => (tieneCodigo(p, 'no-debiles') ? 1.1 : 1) * (contraMarine && hayEvento(p, 'flota') ? 1.5 : 1);
 /** Bonus por miembros y por cargo. Devuelve el grog y los botiquines gratis que se le dieron. */
 function ventajasTripulacion(l: Lucha, p: PersonajeGuardado): { grog: number; botiquin: number } {
   const bono = bonoTripulacion(p);
+  l.estiloId = p.estilo; l.arbol = p.arbol;
   const cargo = cargoDe(p);
   l.fuerza *= (1 + bono) * (cargo === 'segundo' ? 1.05 : 1);
   l.resistencia *= (1 + bono) * (cargo === 'contramaestre' ? 1.05 : 1);
@@ -805,6 +822,7 @@ function mostrarTarjeta(m: Marcador | null, isla: IslaMundo | null) {
     t.insertAdjacentHTML('beforeend', `<div>
       <b>${esc(isla.nombre)}</b>
       <span>${biomas[isla.bioma]} · ${esc(nombreZona(isla.zona))}</span>
+      ${(() => { const ev = eventoActual(marActual()); return ev?.isla?.id === isla.id ? `<small class="evento-isla">${EVENTOS[ev.tipo].icono} ¡${EVENTOS[ev.tipo].nombre} aquí ahora!</small>` : ''; })()}
       <small>${isla.especial ? especial[isla.especial] + ' ' : ''}${aqui ? `${aqui} personaje${aqui > 1 ? 's' : ''} aquí ahora.` : 'Nadie a la vista.'}</small>
     </div>`);
     const yo = miEstado;
@@ -888,7 +906,7 @@ function zarpar(destino: IslaMundo) {
   if (mapa?.visible) mapa.seguir(p.id); else localizar();
 }
 
-const teleMapa = () => { try { return localStorage.getItem('opw.teleMapa') !== '0'; } catch { return true; } };
+function teleMapa() { try { return localStorage.getItem('opw.teleMapa') !== '0'; } catch { return true; } }
 /** Solo el Creador: aparece al instante en una isla (y, si hace falta, en otro mar). */
 async function teletransportar(destino: IslaMundo, mar = marActual(), junto?: string) {
   const p = miEstado ?? personajeActivo();
@@ -912,6 +930,63 @@ async function teletransportar(destino: IslaMundo, mar = marActual(), junto?: st
   if (mapa?.visible) mapa.seguir(p.id); else localizar();
 }
 
+// --- Eventos del mundo ---------------------------------------------------------
+function fantasmaAqui(p: PersonajeGuardado) {
+  const e = eventoDe(p);
+  return e?.tipo === 'fantasma' && e.isla?.id === islaDePersonaje(p).id && !yaCobrado(p, e) ? e : null;
+}
+function pelearConFantasma() {
+  const p = personajeActivo();
+  const e = p && fantasmaAqui(p);
+  if (!p || !e) return;
+  const r = azar(e.desde % 100000);
+  const aspecto = { ...aspectoAlAzar(r, 'hombre'), complexion: 'fuerte' as const, piel: 'muyClara' as const, ropa: 'abrigo' as const, colorRopa: C.niebla, sombrero: 'tricornio' as const, colorSombrero: C.piedra, accesorios: ['parche' as const] };
+  const capitan = { id: `fantasma-${e.id}`, nombre: 'Capitán Fantasma', apodo: undefined, bando: p.bando === 'marine' ? 'pirata' : 'marine', aspecto, rasgos: ['valiente', 'orgulloso'], nivel: p.nivel + 2 } as unknown as Bot;
+  pelearCon(capitan, `La niebla se abre y aparece el Capitán Fantasma: «Cien años esperando a alguien digno...»`, false, false, e);
+}
+function fmtRestante(ms: number) { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
+function pintarEvento() {
+  const chip = $<HTMLButtonElement>('#chip-evento');
+  const e = eventoActual(marActual());
+  chip.hidden = !e || !!document.querySelector('.combate:not([hidden])');
+  document.body.classList.toggle('con-evento', !chip.hidden);
+  if (!e) return;
+  const d = EVENTOS[e.tipo];
+  chip.innerHTML = `<span>${d.icono}</span><b>${d.nombre}</b><small>${fmtRestante(e.hasta - Date.now())}</small>`;
+}
+function abrirEvento() {
+  const p = personajeActivo();
+  const e = eventoActual(marActual()), sig = proximoEvento(marActual());
+  document.querySelector('#dlg-evento')?.remove();
+  const dlg = document.createElement('dialog');
+  dlg.id = 'dlg-evento'; dlg.className = 'dialogo dlg-fruta';
+  const d = e ? EVENTOS[e.tipo] : null;
+  const cobrado = !!(e && p && yaCobrado(p, e));
+  const aqui = !!(e?.isla && p && islaDePersonaje(p).id === e.isla.id);
+  dlg.innerHTML = `<div><span class="momento-chip">🌍 Evento del mundo</span>
+    ${e && d ? `<h2>${d.icono} ${d.nombre}</h2><p>${esc(d.texto)}</p><p><b>${esc(d.efecto)}</b></p>
+      ${e.isla ? `<p>📍 Isla: <b>${esc(e.isla.nombre)}</b> (${esc(nombreZona(e.isla.zona))})${cobrado ? ' · <b>✓ Ya te llevaste tu parte</b>' : ''}</p>` : ''}
+      <p class="nota-prueba">Termina en ${fmtRestante(e.hasta - Date.now())}.</p>
+      ${e.isla && p && !cobrado ? (aqui
+        ? `<button class="boton-grande oro" data-ev="${e.tipo === 'fantasma' ? 'pelear' : 'explorar'}">${e.tipo === 'fantasma' ? '⚔ Desafiar al Capitán Fantasma' : '🔍 Explorar y buscar el tesoro'}</button>`
+        : `<button class="boton-grande oro" data-ev="ir">${p.creador ? '🌀 Ir ya' : `⛵ Navegar a ${esc(e.isla.nombre)} (${mmss(segundosViaje(islaDePersonaje(p), e.isla) * 1000)})`}</button>`) : ''}`
+    : '<h2>🌊 Mar en calma</h2><p>Ahora mismo no pasa nada especial en este mar.</p>'}
+    ${sig ? `<p class="nota-prueba">Próximo evento: ${EVENTOS[sig.tipo].icono} ${EVENTOS[sig.tipo].nombre}, dentro de ${fmtRestante(sig.desde - Date.now())}.</p>` : ''}
+    <button class="boton-grande" data-cerrar-ev>Cerrar</button></div>`;
+  document.body.append(dlg);
+  dlg.querySelector('[data-cerrar-ev]')!.addEventListener('click', () => { dlg.close(); dlg.remove(); });
+  dlg.querySelector<HTMLButtonElement>('[data-ev]')?.addEventListener('click', (ev) => {
+    const que = (ev.currentTarget as HTMLButtonElement).dataset.ev;
+    dlg.close(); dlg.remove();
+    if (!e?.isla) return;
+    if (que === 'ir') { if (personajeActivo()?.creador) void teletransportar(e.isla); else zarpar(e.isla); }
+    else ordenar(que!);
+  });
+  dlg.showModal();
+}
+$('#chip-evento').addEventListener('click', abrirEvento);
+setInterval(pintarEvento, 15_000);
+
 /** Las órdenes directas de la ficha. */
 function ordenar(orden: string) {
   const p = miEstado;
@@ -920,6 +995,7 @@ function ordenar(orden: string) {
   const isla = islaDePersonaje(p);
   if (orden === 'navegar') { abrirDecidir('navegar'); return; }
   if ((orden === 'pelear' || orden === 'explorar') && guardianAqui(p)) { enfrentarGuardian(); return; }
+  if (orden === 'pelear' && fantasmaAqui(p)) { pelearConFantasma(); return; }
   if (orden === 'pelear') {
     const rival = botsDelMar(marActual()).find((b) => { const pos = posicionBot(b); return !pos.navegando && pos.islaId === isla.id && esRival(p.bando, b.bando) && !(tieneCodigo(p, 'no-debiles') && b.nivel <= p.nivel - 5); });
     if (!rival) { aviso(`No hay rivales${tieneCodigo(p, 'no-debiles') ? ' dignos' : ''} en ${isla.nombre}. Prueba a navegar a otra isla.`); return; }

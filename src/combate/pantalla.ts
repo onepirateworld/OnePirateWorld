@@ -4,7 +4,7 @@ import { Lienzo } from '../arte/lienzo';
 import { C, PALETA } from '../arte/paleta';
 import { dibujarPersonaje, dibujarPersonajeEspalda } from '../arte/personajes';
 import type { BiomaIsla } from '../mundo/geografia';
-import { Combate, armasParaCambiar, habilidadesActivas, tecnicasArma, tecnicasFruta, type Accion, type Luchador, type Paso } from './motor';
+import { Combate, armasParaCambiar, habilidadesActivas, tecnicasArma, tecnicasEstilo, tecnicasFruta, type Accion, type Luchador, type Paso } from './motor';
 import { arma } from '../datos/arsenal';
 import { pintarAnim, DURACION_ANIM } from './animaciones';
 import type { Anim, Tecnica } from './tecnicas';
@@ -172,7 +172,7 @@ export async function iniciarCombate(
   }
 
   // --- Menús
-  type Vista = 'principal' | 'atacar' | 'habilidad' | 'fruta' | 'arma' | 'bolsa';
+  type Vista = 'principal' | 'atacar' | 'habilidad' | 'estilo' | 'fruta' | 'arma' | 'bolsa';
   let enMenu: Tecnica[] = [];
   const botonTecnica = (t: Tecnica, i: number) => `<button data-t="${i}" ${t.energia > jugador.energia ? 'disabled' : ''}><b>${t.nombre}</b><small>${t.poder ? `Poder ${t.poder}${t.golpes ? ` ×${t.golpes}` : ''}` : esc(t.descripcion)} · ${t.energia ? `${t.energia} energía` : 'Gratis'}</small></button>`;
   let menuArma = true;
@@ -183,6 +183,7 @@ export async function iniciarCombate(
       const fruta = tecnicasFruta(jugador).length > 0;
       menu.innerHTML = `
         <button data-m="atacar">Atacar</button><button data-m="habilidad">Habilidad</button>
+        ${jugador.arbol?.length ? '<button data-m="estilo" class="estilo">Estilo</button>' : ''}
         ${fruta ? '<button data-m="fruta" class="fruta">Fruta</button>' : ''}
         <button data-m="defender">Defender</button><button data-m="arma">Arma</button>
         <button data-m="bolsa">Bolsa <small>${jugador.pociones + jugador.botiquines}</small></button>
@@ -201,9 +202,9 @@ export async function iniciarCombate(
         + '<button data-m="volver" class="volver">← Volver</button>';
       return;
     }
-    enMenu = vista === 'atacar' ? tecnicasArma(jugador) : vista === 'habilidad' ? habilidadesActivas(jugador) : tecnicasFruta(jugador);
+    enMenu = vista === 'atacar' ? tecnicasArma(jugador) : vista === 'habilidad' ? habilidadesActivas(jugador) : vista === 'estilo' ? tecnicasEstilo(jugador) : tecnicasFruta(jugador);
     menuArma = vista === 'atacar';
-    menu.innerHTML = (enMenu.length ? enMenu.map(botonTecnica).join('') : '<p class="vacio-combate">No tienes ninguna equipada.</p>')
+    menu.innerHTML = (enMenu.length ? enMenu.map(botonTecnica).join('') : `<p class="vacio-combate">${vista === 'estilo' ? 'Las técnicas de tu estilo necesitan otra arma en la mano.' : 'No tienes ninguna equipada.'}</p>`)
       + '<button data-m="volver" class="volver">← Volver</button>';
   }
   let elegir: (a: Accion) => void = () => {};
@@ -211,7 +212,7 @@ export async function iniciarCombate(
     const b = (e.target as HTMLElement).closest('button');
     if (!b || b.disabled) return;
     const d = b.dataset;
-    if (d.m === 'atacar' || d.m === 'habilidad' || d.m === 'fruta' || d.m === 'arma' || d.m === 'bolsa') mostrarMenu(d.m);
+    if (d.m === 'atacar' || d.m === 'habilidad' || d.m === 'estilo' || d.m === 'fruta' || d.m === 'arma' || d.m === 'bolsa') mostrarMenu(d.m);
     else if (d.o) elegir({ tipo: 'objeto', item: d.o as 'grog' | 'botiquin' });
     else if (d.m === 'volver') mostrarMenu('principal');
     else if (d.m === 'defender') elegir({ tipo: 'defender' });

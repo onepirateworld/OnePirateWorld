@@ -9,6 +9,7 @@ import {
   TECNICAS_ARMA, TECNICAS_FRUTA, TECNICAS_HABILIDAD, TECNICAS_TIPO, escalarHabilidad,
   type Anim, type Tecnica,
 } from './tecnicas';
+import { tecnicasDeArbol } from '../datos/arbol';
 
 export interface Luchador {
   nombre: string;
@@ -18,6 +19,9 @@ export interface Luchador {
   rasgos: string[];
   arsenal: Arsenal;
   fruta?: string;
+  /** Estilo de combate y técnicas elegidas en su árbol. */
+  estiloId?: string;
+  arbol?: string[];
   arma: string;              // id del arma en la mano
   vida: number;
   vidaMax: number;
@@ -74,6 +78,8 @@ export function habilidadesActivas(l: Luchador): Tecnica[] {
     .map((h) => escalarHabilidad(TECNICAS_HABILIDAD[h.id], l.arsenal.habilidades[h.id] ?? 1))
     .filter((t) => !(t.efectos?.unaVez && l.usadas.has(t.id)));
 }
+/** Técnicas de su árbol de estilo (las que van con el arma que tiene en la mano). */
+export const tecnicasEstilo = (l: Luchador): Tecnica[] => tecnicasDeArbol(l.estiloId, l.arbol, arma(l.arma).tipo).filter((t) => !(t.efectos?.unaVez && l.usadas.has(t.id)));
 export const tecnicasFruta = (l: Luchador): Tecnica[] => (l.fruta ? TECNICAS_FRUTA[l.fruta] ?? [] : []);
 export const armasParaCambiar = (l: Luchador) => [l.arsenal.principal, l.arsenal.secundaria].filter((x): x is string => !!x);
 
@@ -106,7 +112,7 @@ export class Combate {
   eleccionIA(quien: 0 | 1): Accion {
     const yo = this.l[quien], otro = this.l[1 - quien];
     const valiente = yo.rasgos.includes('valiente'), prudente = yo.rasgos.includes('prudente');
-    const habs = habilidadesActivas(yo).filter((t) => t.energia <= yo.energia);
+    const habs = [...habilidadesActivas(yo), ...tecnicasEstilo(yo).filter((t) => !t.poder)].filter((t) => t.energia <= yo.energia);
     const curas = habs.filter((t) => t.efectos?.cura);
     if (yo.vida < yo.vidaMax * (valiente ? 0.15 : 0.3)) {
       if (curas.length) return { tipo: 'tecnica', tecnica: curas[0], deArma: false };
@@ -120,6 +126,8 @@ export class Combate {
     if (fruta.length && this.r() < 0.45) return { tipo: 'tecnica', tecnica: fruta[Math.floor(this.r() * fruta.length)], deArma: false };
     const apoyo = [...tecnicasArma(yo), ...habs].filter((t) => t.energia <= yo.energia && t.poder === 0 && (t.efectos?.mejora || t.efectos?.cegar));
     if (apoyo.length && this.r() < 0.15) return { tipo: 'tecnica', tecnica: apoyo[Math.floor(this.r() * apoyo.length)], deArma: !!tecnicasArma(yo).find((t) => t.id === apoyo[0].id) };
+    const estilo = tecnicasEstilo(yo).filter((t) => t.poder > 0 && t.energia <= yo.energia);
+    if (estilo.length && this.r() < 0.35) return { tipo: 'tecnica', tecnica: estilo[Math.floor(this.r() * estilo.length)], deArma: false };
     const ofensivas = tecnicasArma(yo).filter((t) => t.poder > 0 && t.energia <= yo.energia);
     const t = (otro.vida < otro.vidaMax * 0.35 || valiente) ? [...ofensivas].sort((a, b) => b.poder - a.poder)[0] : ofensivas[Math.floor(this.r() * ofensivas.length)];
     return { tipo: 'tecnica', tecnica: t ?? tecnicasArma(yo)[0], deArma: true };
