@@ -14,7 +14,7 @@ export function posicion(lat: number, lon: number, radio = 1) {
   return new THREE.Vector3(-Math.cos(phi) * Math.sin(theta), Math.cos(theta), Math.sin(phi) * Math.sin(theta)).multiplyScalar(radio);
 }
 
-function texturaDe(L: Lienzo) {
+function texturaDe(L: { w: number; h: number; aRGBA(): Uint8ClampedArray }) {
   // DataTexture: la fila 0 es abajo (sur), así que volteamos.
   const rgba = L.aRGBA();
   const volteado = new Uint8Array(rgba.length);
