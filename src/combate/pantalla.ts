@@ -4,6 +4,7 @@ import { Lienzo } from '../arte/lienzo';
 import { C, PALETA } from '../arte/paleta';
 import { dibujarPersonaje, dibujarPersonajeEspalda } from '../arte/personajes';
 import type { BiomaIsla } from '../mundo/geografia';
+import { sonido } from '../sonido';
 import { Combate, armasParaCambiar, habilidadesActivas, tecnicasArma, tecnicasEstilo, tecnicasFruta, type Accion, type Luchador, type Paso } from './motor';
 import { arma } from '../datos/arsenal';
 import { pintarAnim, DURACION_ANIM } from './animaciones';
@@ -159,14 +160,15 @@ export async function iniciarCombate(
       }
       case 'dano': {
         const s = est[p.quien];
+        if (p.cantidad <= 0) sonido.fallo(); else if (p.critico) sonido.critico(); else sonido.golpe(p.cantidad > combate.l[p.quien].vidaMax * 0.2);
         for (let k = 0; k < 6; k++) { s.visible = k % 2 === 1; s.dx = k % 2 ? 2 : -2; await espera(60); }
         s.visible = true; s.dx = 0;
         await animarVida(p.quien, combate.l[p.quien].vida);
         break;
       }
-      case 'cura': await animarVida(p.quien, combate.l[p.quien].vida); break;
+      case 'cura': sonido.cura(); await animarVida(p.quien, combate.l[p.quien].vida); break;
       case 'arma': { const s = est[p.quien]; for (let k = 0; k < 3; k++) { s.alfa = 0.4; await espera(70); s.alfa = 1; await espera(70); } break; }
-      case 'fin': break;
+      case 'fin': if (p.ganador === 0) sonido.victoria(); else if (p.ganador === 1) sonido.derrota(); break;
     }
     pintarInfo();
   }

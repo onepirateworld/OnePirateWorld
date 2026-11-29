@@ -31,6 +31,7 @@ import { adminBorrar, adminPersonaje, adminRol, adminRoles, adminTodos, disolver
 import { posicionPersonaje, volverConTripulacion } from './mundo/vida';
 import { NIVEL_RUMORES, PISTAS_NECESARIAS, nivelGuardian, guardianAqui, islaDeBusqueda, rangoMarine, textoPista, topeMeritosDia, topeRecompensaDia } from './mundo/busqueda';
 import { ruta } from './rutas';
+import { ajustesSonido, sonido } from './sonido';
 import { BARCOS_PRUEBA, COLORES_BARCO, PALETA_BARCO, dibujarBandera, dibujarBarco } from './arte/barcos';
 import { PALETA } from './arte/paleta';
 import { nombreLimpio } from './datos/palabras';
@@ -524,9 +525,15 @@ export function crearPaneles(acc: Acciones) {
         <button data-accion="mares"><b>Cambiar de mar</b><small>Mar ${marActual()}</small></button>
         <a href="${acc.rutaGaleria}"><b>Galería de arte</b><small>Todos los dibujos</small></a>
         ${estadoServidor.perfil?.rol === 'creador' ? '<button data-ir="creador" class="boton-creador"><b>👑 Panel del Creador</b><small>Regalos, nombres, roles</small></button>' : ''}
+        <button data-sonido="efectos"><b>${ajustesSonido.efectos ? '🔊' : '🔇'} Sonidos</b><small>${ajustesSonido.efectos ? 'Activados' : 'Apagados'}</small></button>
+        <button data-sonido="musica"><b>${ajustesSonido.musica ? '🎵' : '🔇'} Música y olas</b><small>${ajustesSonido.musica ? 'Activadas' : 'Apagadas'}</small></button>
         ${cuentaActual() ? '<button data-accion="salir"><b>Cerrar sesión</b><small>Salir de tu cuenta</small></button>' : ''}</div>`,
       despues: (el: HTMLElement) => {
         el.querySelectorAll<HTMLButtonElement>('[data-ir]').forEach((b) => b.addEventListener('click', () => abrir(b.dataset.ir as IdPanel)));
+        el.querySelectorAll<HTMLButtonElement>('[data-sonido]').forEach((b) => b.addEventListener('click', () => {
+          if (b.dataset.sonido === 'efectos') ajustesSonido.ponerEfectos(!ajustesSonido.efectos); else ajustesSonido.ponerMusica(!ajustesSonido.musica);
+          abrir('mas', false);
+        }));
         enlazarAcciones(el);
       },
     };
@@ -719,12 +726,12 @@ export function crearPaneles(acc: Acciones) {
             const n = Math.min(Number(b.dataset.n), x.max - bo[x.id]);
             if (n <= 0 || (!yo.creador && yo.doblones < x.precio * n)) return;
             bo[x.id] += n;
-            actualizarPersonaje({ ...yo, bolsa: bo, doblones: pagar(x.precio * n) });
+            sonido.moneda(); actualizarPersonaje({ ...yo, bolsa: bo, doblones: pagar(x.precio * n) });
             acc.aviso(`Compras ${n > 1 ? n + ' de ' : ''}${x.nombre.toLowerCase()}. Ya va en la bolsa.`);
           } else if (b.dataset.barco) {
             const x = BARCOS.find((y) => y.id === b.dataset.barco)!;
             if (!yo.creador && yo.doblones < x.precio) return;
-            actualizarPersonaje({ ...yo, barco: x.id, doblones: pagar(x.precio), registro: [...(yo.registro ?? []), [Date.now(), `Compró una ${x.nombre.toLowerCase()} y la bautizó con ron.`] as [number, string]].slice(-30) });
+            sonido.moneda(); actualizarPersonaje({ ...yo, barco: x.id, doblones: pagar(x.precio), registro: [...(yo.registro ?? []), [Date.now(), `Compró una ${x.nombre.toLowerCase()} y la bautizó con ron.`] as [number, string]].slice(-30) });
             acc.aviso(`¡${x.nombre} comprada! Tus viajes serán más rápidos.`);
           } else return;
           abrir('tienda', false);
@@ -812,6 +819,8 @@ export function crearPaneles(acc: Acciones) {
           <li><b>⚔ Pelear</b>: busca un rival en la isla donde está.</li>
           <li><b>💪 Entrenar</b>, <b>🔍 Explorar</b> (oro y rumores de frutas) y <b>💤 Descansar</b>.</li></ul>
           <p>El botón <b>◎</b> te lleva hasta tu personaje en el mapa.</p>`)}
+        ${sec('sonido', '🔊 Sonido y música', `<p>El juego tiene efectos (golpes, curas, monedas, subir de nivel, victoria…), una tonada marinera y el ruido de las olas. Todo está hecho para el juego.</p>
+          <p>Suena después de tocar la pantalla por primera vez (los navegadores no dejan sonar nada antes). Puedes apagar los sonidos o la música por separado en <b>Más</b>.</p>`)}
         ${sec('arbol', '🌳 Árbol de técnicas', `<p>Cada estilo de combate (espadachín, luchador, tirador, navegante, médico, cocinero, científico) tiene su <b>árbol de técnicas</b> con 4 escalones: niveles <b>5, 12, 20 y 30</b>.</p>
           <p>En cada escalón eliges <b>una de dos ramas</b> (por ejemplo, Velocidad o Fuerza) y la otra se cierra para siempre: así no hay dos personajes iguales. Las eliges en <b>Arsenal → 🌳 Árbol</b>, y en combate salen con el botón verde <b>«Estilo»</b>. Las de espadachín, luchador y tirador necesitan esa arma en la mano.</p>`)}
         ${sec('eventos', '🌍 Eventos del mundo', `<p>Cada pocas horas pasa algo en todo el mar a la vez, y lo ves arriba en una pastilla morada. Tócala para ver qué es y cuánto queda:</p>
@@ -1016,6 +1025,7 @@ export function crearPaneles(acc: Acciones) {
           else return;
           if (gasto && !p.creador && p.doblones < gasto) return;
           actualizarPersonaje({ ...p, arsenal: n, doblones: p.creador ? p.doblones : p.doblones - gasto });
+          if (gasto) sonido.moneda();
           if (msg) acc.aviso(msg);
           abrir('arsenal', false);
         });

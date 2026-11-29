@@ -21,6 +21,7 @@ import { premioObjetivo, progresoObjetivo, sumar, tieneCodigo } from './mundo/ob
 import { banderaDe, bonoTripulacion, botsDeTripulaciones, cargoDe, tripulacionDe, tripulacionesDelMar } from './mundo/tripulaciones';
 import { EVENTOS, eventoActual, eventoDe, hayEvento, marcarCobrado, premioFantasma, proximoEvento, yaCobrado, type EventoMundo } from './mundo/eventos';
 import { escalonesPendientes } from './datos/arbol';
+import { sonido } from './sonido';
 import { defMomento, esMaestro, nombreMaestro, resolverMomento } from './mundo/momentos';
 import { TEXTO_ACCION, avanzarVida, islasCercanas, mandar, posicionPersonaje, segundosViaje } from './mundo/vida';
 import { ZONAS } from './mundo/geografia';
@@ -84,6 +85,7 @@ const MUESTRA_BANDO: Record<Bando, AspectoPersonaje> = {
 let temporizadorAviso: number | undefined;
 function aviso(texto: string) {
   const el = $('#aviso');
+  sonido.aviso();
   el.textContent = texto;
   el.hidden = false;
   clearTimeout(temporizadorAviso);
@@ -866,7 +868,7 @@ function refrescarVida(primera = false) {
       + (todo.length > 12 ? `<li>…y ${todo.length - 12} cosas más (míralo en su diario).</li>` : '');
     abrir('#dlg-resumen');
   } else if (resumen.length) aviso(`${nuevo.nombre} ${resumen[resumen.length - 1]}.`);
-  if (antes !== undefined && antes !== nuevo.nivel) pintar();
+  if (antes !== undefined && antes !== nuevo.nivel) { pintar(); if (nuevo.nivel > antes) sonido.nivel(); }
   avisarDesbloqueos(nuevo);
   avisarObjetivo(nuevo);
   // El botón de puntos de mejora se mantiene al día (desaparece al gastarlos)
@@ -945,10 +947,14 @@ function pelearConFantasma() {
   pelearCon(capitan, `La niebla se abre y aparece el Capitán Fantasma: «Cien años esperando a alguien digno...»`, false, false, e);
 }
 function fmtRestante(ms: number) { const m = Math.max(0, Math.round(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`; }
+// «var» a propósito: pintarEvento se llama al arrancar, antes de llegar a esta línea
+// eslint-disable-next-line no-var
+var ultimoEvento: string | undefined;
 function pintarEvento() {
   const chip = $<HTMLButtonElement>('#chip-evento');
   const e = eventoActual(marActual());
   chip.hidden = !e || !!document.querySelector('.combate:not([hidden])');
+  if (e && e.id !== ultimoEvento) { if (ultimoEvento) sonido.evento(); ultimoEvento = e.id; }
   document.body.classList.toggle('con-evento', !chip.hidden);
   if (!e) return;
   const d = EVENTOS[e.tipo];
