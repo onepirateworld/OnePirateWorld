@@ -1,6 +1,7 @@
 import { Lienzo } from './lienzo';
 import { C, SOMBRA, LUZ } from './paleta';
 import { prendaBasica } from '../datos/vestuario';
+import { dibujarPersonajeBase } from './personajeBase';
 
 // Sprite de personaje 32x32, vista frontal, proporciones de adulto (cabeza pequeña, cara seria).
 // Todo es paramétrico: la creación de personaje usa exactamente este dibujo.
@@ -153,7 +154,11 @@ function pintarMapa(L: Lienzo, ox: number, oy: number, filas: string[], colores:
 }
 
 // Filas clave (sprite 32x32): cabeza 3-9, cuello 10, torso 11-19, piernas 20-29, suela 30.
-export function dibujarPersonaje(a: AspectoPersonaje): Lienzo {
+/** El personaje de siempre: el modelo base de lado, recoloreado con su ropa (ver personajeBase.ts). */
+export function dibujarPersonaje(a: AspectoPersonaje): Lienzo { return dibujarPersonajeBase(a); }
+
+/** Dibujo antiguo (de frente). Ya no se usa en el juego; se guarda por si hace falta comparar. */
+export function dibujarPersonajeClasico(a: AspectoPersonaje): Lienzo {
   const L = new Lienzo(32, 32);
   const g = GEO[a.cuerpo][a.complexion ?? 'normal'];
   const [piel, pielS] = PIEL[a.piel];
@@ -764,11 +769,16 @@ export const PERSONAJES_PRUEBA: { id: string; nombre: string; descripcion: strin
 
 /** El personaje visto de espaldas (para el combate): la cabeza se tapa con el pelo. */
 export function dibujarPersonajeEspalda(a: AspectoPersonaje): Lienzo {
+  // Con el modelo de lado ya no hace falta la vista de espaldas: en combate se ve de lado, mirando al rival.
+  return dibujarPersonajeBase(a);
+}
+/** Vista de espaldas del dibujo antiguo. */
+export function dibujarPersonajeEspaldaClasico(a: AspectoPersonaje): Lienzo {
   const atras: AspectoPersonaje = {
     ...a, rasgo: 'ninguno', cicatrices: [],
     accesorios: a.accesorios.filter((x) => x === 'garfio' || x === 'aro'),
   };
-  const L = dibujarPersonaje(atras);
+  const L = dibujarPersonajeClasico(atras);
   const [piel, pielS] = PIEL[a.piel];
   const pelo = a.pelo === 'ninguno' || a.pelo === 'rapado' ? null : a.colorPelo;
   for (let y = 4; y <= 8; y++)

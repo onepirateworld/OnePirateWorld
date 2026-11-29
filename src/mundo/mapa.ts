@@ -326,7 +326,7 @@ export function crearMapa(
       } else if (escena) {
         const s = escena.s;
         const sp = spritePersonaje(m, izq);
-        const w = Math.round(32 * s);
+        const w = Math.round(sp.width * s);
         // Al andar da saltitos; quieto, respira; entrenando, se mueve deprisa
         const respira = andando ? -Math.round(Math.abs(Math.sin(ahora / 110)) * 1.5 * s)
           : m.actividad === 'Entrenando' ? -Math.round(Math.abs(Math.sin(ahora / 90)) * 2 * s)
