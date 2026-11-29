@@ -271,6 +271,7 @@ const paneles = crearPaneles({
   navegarA: (id: number) => { paneles.cerrar(); const d = islasDelMundo()[id]; if (d) zarpar(d); },
   comerFruta: () => abrirComerFruta(),
   cobrarObjetivo: () => abrirObjetivoCumplido(),
+  teletransportar: (id: number, mar: number, junto?: string) => { paneles.cerrar(); void teletransportar(islasDelMundo()[id], mar, junto); },
   desafiar: (id: string) => { const o = personajesDeOtros().find((x) => x.id === id); if (o) void desafiarJugador(o); else aviso('Ese jugador no está en este mar ahora.'); },
   entrenar: () => {
     const p = personajeActivo();
@@ -887,6 +888,30 @@ function zarpar(destino: IslaMundo) {
   if (mapa?.visible) mapa.seguir(p.id); else localizar();
 }
 
+const teleMapa = () => { try { return localStorage.getItem('opw.teleMapa') !== '0'; } catch { return true; } };
+/** Solo el Creador: aparece al instante en una isla (y, si hace falta, en otro mar). */
+async function teletransportar(destino: IslaMundo, mar = marActual(), junto?: string) {
+  const p = miEstado ?? personajeActivo();
+  if (!p?.creador || !destino) return;
+  const ahora = Date.now();
+  const nuevo: PersonajeGuardado = { ...p, islaId: destino.id, mar, ...(p.tripulacion ? { separado: true } : {}),
+    accion: { tipo: 'descansar', desde: ahora, hasta: ahora + 60_000, mandada: true } };
+  miEstado = nuevo;
+  actualizarPersonaje(nuevo);
+  if (mar !== marActual()) {
+    aviso(`🌀 Viajando al Mar ${mar}…`);
+    await guardarAhora();
+    location.href = portada(`?mar=${mar}`);
+    return;
+  }
+  eligiendoDestino = false;
+  document.body.classList.remove('eligiendo-destino');
+  lineaAccion();
+  pintar();
+  aviso(`🌀 ¡${p.nombre} aparece en ${destino.nombre}${junto ? ` junto a ${junto}` : ''}!`);
+  if (mapa?.visible) mapa.seguir(p.id); else localizar();
+}
+
 /** Las órdenes directas de la ficha. */
 function ordenar(orden: string) {
   const p = miEstado;
@@ -937,7 +962,7 @@ function abrirDecidir(modo: 'todo' | 'navegar' = 'todo') {
       const zoomVer = (mapa?.zoomIsla(isla) ?? 200) / 16;
       mapa?.seguir(null);
       if (!mapa?.visible) abrirMapa(isla.lat, isla.lon, zoomVer); else mapa.centrarEn(isla.lat, isla.lon, zoomVer);
-      aviso('Toca la isla a la que quieres navegar.');
+      aviso(p.creador && teleMapa() ? '🌀 Toca una isla y aparecerás allí al instante.' : 'Toca la isla a la que quieres navegar.');
     });
     cuerpo.querySelectorAll<HTMLButtonElement>('[data-zarpar]').forEach((b) => b.addEventListener('click', () => {
       $<HTMLDialogElement>('#dlg-decidir').close();
@@ -1009,7 +1034,8 @@ requestAnimationFrame(() => {
     marcadores,
     alAlejar: (lat, lon) => volverAlGlobo(lat, lon),
     alTocar: (m, isla) => {
-      if (eligiendoDestino && isla) { zarpar(isla); return; }
+      if (isla && !m && miEstado?.creador && teleMapa()) { void teletransportar(isla); if (eligiendoDestino) return; }
+      else if (eligiendoDestino && isla) { zarpar(isla); return; }
       mostrarTarjeta(m, isla);
     },
   });

@@ -641,3 +641,11 @@ details.cargos select { font: inherit; font-size: 15px; padding: 6px; border-rad
 .guia-sec li { margin: 4px 0; }
 
 .opciones-momento { display: grid; gap: 8px; margin: 12px 0; }
+
+.tabla-tele { max-height: 320px; overflow-y: auto; margin-bottom: 12px; border: 2px solid #2a3a6a; border-radius: 10px; }
+.tabla-tele table { width: 100%; border-collapse: collapse; }
+.tabla-tele th { position: sticky; top: 0; background: #16204a; text-align: left; font-size: 12px; padding: 6px 8px; }
+.tabla-tele td { padding: 6px 8px; border-top: 1px solid #2a3a6a; vertical-align: middle; }
+.tabla-tele td small { display: block; opacity: .8; }
+.tabla-tele td:last-child { text-align: right; white-space: nowrap; }
+.fila-check { display: flex; gap: 8px; align-items: center; margin: 6px 0 10px; font-size: 14px; }

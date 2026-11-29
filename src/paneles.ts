@@ -9,7 +9,7 @@ import { RASGOS } from './datos/caracter';
 import { abrirCartel } from './cartel';
 import { LOGROS, NOMBRES_ESTADISTICAS, estadisticasIniciales, objetivosPara, type Estadisticas } from './datos/progreso';
 import {
-  BANDOS, actualizarPersonaje, arsenalDe, cuentaActual, esModerador, marActual, personajeActivo, personajes, personajesDeOtros, type Bando, type PersonajeGuardado,
+  BANDOS, actualizarPersonaje, filaAPersonaje, arsenalDe, cuentaActual, esModerador, marActual, personajeActivo, personajes, personajesDeOtros, type Bando, type PersonajeGuardado,
 } from './cuenta';
 import {
   CATALOGO_ARMAS, CATALOGO_HABILIDADES, MAX_EQUIPADAS, MEJORA_POR_PUNTO, NIVEL_MAX, arma, habilidadUsable, precioForja, precioHabilidad,
@@ -27,7 +27,7 @@ import { OPCIONES } from './arte/personajes';
 import { CARGOS, NIVEL_FUNDAR, banderaDe, bonoTripulacion, botsDeTripulaciones, resumenTripulacion, tripulacionDe, tripulacionesDelMar, type Cargo } from './mundo/tripulaciones';
 import { ultimosDuelos } from './servidor';
 import { adminBorrar, adminPersonaje, adminRol, adminRoles, adminTodos, disolverTripulacion, fundarTripulacion, nombrarCargos } from './servidor';
-import { volverConTripulacion } from './mundo/vida';
+import { posicionPersonaje, volverConTripulacion } from './mundo/vida';
 import { NIVEL_RUMORES, PISTAS_NECESARIAS, nivelGuardian, guardianAqui, islaDeBusqueda, rangoMarine, textoPista, topeMeritosDia, topeRecompensaDia } from './mundo/busqueda';
 import { ruta } from './rutas';
 import { BARCOS_PRUEBA, COLORES_BARCO, PALETA_BARCO, dibujarBandera, dibujarBarco } from './arte/barcos';
@@ -49,6 +49,8 @@ interface Acciones {
   comerFruta(): void;
   desafiar(id: string): void;
   cobrarObjetivo(): void;
+  /** Solo el Creador: aparece al instante en esa isla (y en ese mar). */
+  teletransportar(islaId: number, mar: number, junto?: string): void;
   rutaGaleria: string;
 }
 
@@ -545,12 +547,17 @@ export function crearPaneles(acc: Acciones) {
 
   // --- Panel del Creador (solo cuentas con rol «creador»; el servidor lo vuelve a comprobar) ---
   let filtroCreador = '';
+  const teleMapa = () => { try { return localStorage.getItem('opw.teleMapa') !== '0'; } catch { return true; } };
   function panelCreador() {
     if (estadoServidor.perfil?.rol !== 'creador') return { titulo: 'Panel del Creador', html: '<p class="vacio">Solo para el Creador.</p>' };
     return {
       titulo: '👑 Panel del Creador',
       html: `<p class="nota-hoja">Todos los personajes de todos los mares. Toca uno para editarlo. Los cambios llegan al momento.</p>
         <input id="buscar-creador" class="buscador" placeholder="Buscar por nombre…" value="${esc(filtroCreador)}" />
+        <h3>🌀 Teletransporte</h3>
+        <label class="fila-check"><input type="checkbox" id="tele-mapa" ${teleMapa() ? 'checked' : ''} /> Viajar al instante al tocar una isla del mapa</label>
+        <div id="tabla-tele" class="tabla-tele"><p class="vacio">Cargando…</p></div>
+        <h3>👥 Jugadores</h3>
         <div id="lista-creador"><p class="vacio">Cargando…</p></div>`,
       despues: (el: HTMLElement) => { void pintarCreador(el); },
     };
@@ -560,7 +567,31 @@ export function crearPaneles(acc: Acciones) {
     const lista = el.querySelector<HTMLElement>('#lista-creador');
     if (!lista) return;
     const opcionesFruta = `<option value="">— Sin fruta —</option>${FRUTAS.map((f) => `<option value="${f.id}">${esc(f.nombre)} (${RAREZAS[f.rareza].nombre})</option>`).join('')}`;
+    const tabla = el.querySelector<HTMLElement>('#tabla-tele')!;
+    el.querySelector<HTMLInputElement>('#tele-mapa')?.addEventListener('change', (e) => {
+      try { localStorage.setItem('opw.teleMapa', (e.target as HTMLInputElement).checked ? '1' : '0'); } catch { /* nada */ }
+      acc.aviso((e.target as HTMLInputElement).checked ? 'Toca cualquier isla del mapa y aparecerás allí al instante.' : 'Tocar una isla vuelve a mostrar su tarjeta.');
+    });
+    const cercana = (lat: number, lon: number) => islasDelMundo().reduce((m, i) => ((i.lat - lat) ** 2 + (i.lon - lon) ** 2 < (m.lat - lat) ** 2 + (m.lon - lon) ** 2 ? i : m));
+    const pintaTabla = () => {
+      const q = filtroCreador.toLowerCase();
+      const yo = estadoServidor.mios.map((x) => x.id);
+      const filas = [
+        ...todos.filter((f) => !yo.includes(f.id)).map((f) => { const pj = filaAPersonaje(f); const pos = posicionPersonaje(pj); return { id: f.id, nombre: f.nombre, tipo: 'Jugador', bando: f.bando, mar: f.mar, isla: pos.navegando ? cercana(pos.lat, pos.lon) : islasDelMundo()[pos.islaId!], navegando: pos.navegando }; }),
+        ...botsDelMar(marActual()).map((b) => { const pos = posicionBot(b); return { id: b.id, nombre: nombreBot(b), tipo: 'Bot', bando: b.bando, mar: marActual(), isla: pos.navegando ? cercana(pos.lat, pos.lon) : islasDelMundo()[pos.islaId!], navegando: pos.navegando }; }),
+      ].filter((x) => !q || x.nombre.toLowerCase().includes(q));
+      tabla.innerHTML = filas.length ? `<table><thead><tr><th>Nombre</th><th>Dónde</th><th></th></tr></thead><tbody>${filas.map((x) => `<tr>
+          <td><b>${esc(x.nombre)}</b><small class="bando-${x.bando}">${x.tipo} · ${BANDOS[x.bando as Bando].nombre}</small></td>
+          <td><small>${x.mar !== marActual() ? `Mar ${x.mar} · ` : ''}${x.navegando ? 'cerca de ' : ''}${esc(x.isla.nombre)}</small></td>
+          <td><button class="mini-boton oro" data-tele="${x.isla.id}" data-mar="${x.mar}" data-nombre="${esc(x.nombre)}">🌀 Ir ya</button></td></tr>`).join('')}</tbody></table>`
+        : '<p class="vacio">Nadie con ese nombre.</p>';
+    };
+    tabla.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-tele]');
+      if (b) acc.teletransportar(Number(b.dataset.tele), Number(b.dataset.mar), b.dataset.nombre);
+    });
     const pinta = () => {
+      pintaTabla();
       const q = filtroCreador.toLowerCase();
       const vis = todos.filter((f) => !q || f.nombre.toLowerCase().includes(q));
       lista.innerHTML = vis.map((f) => {
