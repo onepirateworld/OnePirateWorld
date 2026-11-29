@@ -28,19 +28,16 @@ export function dibujarIslaMapa(isla: IslaParaDibujar, tam: number): Lienzo {
   const forma = formaIsla(isla.id);
   const c = tam / 2;
   const RL = (tam / 2) * FRACCION_TIERRA;
-  const [orilla, tierra, oscura] = COLORES[isla.bioma];
+  const [orilla, tierra] = COLORES[isla.bioma];
   const anchoOrilla = Math.max(0.06, 1.6 / RL);
-  const r = azar(isla.id * 7 + tam);
   for (let y = 0; y < tam; y++)
     for (let x = 0; x < tam; x++) {
       const dx = x + 0.5 - c, dy = y + 0.5 - c;
       const v = Math.hypot(dx, dy) / (RL * forma(Math.atan2(dy, dx)));
-      if (v < 1 - anchoOrilla) L.px(x, y, r() < 0.05 ? oscura : tierra);
+      if (v < 1 - anchoOrilla) L.px(x, y, tierra);
       else if (v < 1) L.px(x, y, orilla);
-      else if (isla.bioma === 'flotante') { if (v < 1.2 && (x + y) % 2 === 0) L.px(x, y, C.hueso); }
-      else if (v < 1 + 2 / RL + 0.04) L.px(x, y, (x + y) % 2 ? C.espuma : C.bajio);
-      else if (v < 1.22) L.px(x, y, C.bajio);
-      else if (v < 1.3 && (x + y) % 2) L.px(x, y, C.bajio);
+      else if (isla.bioma === 'flotante' && v < 1.12) L.px(x, y, C.hueso);
+      // El agua clara de alrededor la pinta el mapa como un halo suave
     }
   return L;
 }
@@ -69,7 +66,7 @@ export function spriteIsla(isla: IslaParaDibujar & { radio: number }, tamDeseado
   cv.width = tam; cv.height = tam;
   const ctx = cv.getContext('2d')!;
   ctx.putImageData(new ImageData(L.aRGBA(), tam, tam), 0, 0);
-  if (tam >= 32) {
+  if (tam >= 128) {   // de lejos solo el suelo: queda más limpio
     const esc = escenario(isla);
     const f = (tam * FRACCION_TIERRA) / esc.D;      // px de sprite por px de escena
     ctx.imageSmoothingEnabled = false;

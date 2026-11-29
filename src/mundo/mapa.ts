@@ -128,42 +128,39 @@ export function crearMapa(
 
   // --- Fondo: mar, franjas en calma, ruta central, continente y polos
   function pintarFondo() {
+    // Estilo limpio: azul liso con un degradado muy suave y pocas olitas largas
     const img = ctx.createImageData(W, H);
     const d = img.data;
     const cl = cosLat();
+    const MAR: [number, number, number] = [43, 124, 192], MAR2: [number, number, number] = [39, 113, 180];
+    const OLA: [number, number, number] = [86, 158, 216], CALMA: [number, number, number] = [74, 150, 208], CALMA_OLA: [number, number, number] = [120, 184, 228];
+    const HIELO: [number, number, number] = [226, 236, 242], ROCA: [number, number, number] = [112, 106, 136], ROCA2: [number, number, number] = [92, 86, 116];
+    const NIEVE: [number, number, number] = [236, 240, 244], VERDE: [number, number, number] = [86, 160, 82], ORILLA: [number, number, number] = [132, 200, 232];
     for (let y = 0; y < H; y++) {
       const lat = lat0 - (y - H / 2) / k;
       const al = Math.abs(lat);
       for (let x = 0; x < W; x++) {
         const lon = lon0 + (x - W / 2) / (k * cl);
-        // Olas: pequeños trazos en celdas fijas al mundo, para que no "bailen" al moverse
+        // Olas: trazos finos y largos en celdas fijas al mundo (no «bailan» al moverse)
         const fx = lon * cl * k, fy = lat * k;
-        const gx = Math.floor(fx / 7), gy = Math.floor(fy / 7);
-        const lx = Math.floor(fx - gx * 7), ly = Math.floor(fy - gy * 7);
+        const gx = Math.floor(fx / 26), gy = Math.floor(fy / 14);
+        const lx = fx - gx * 26, ly = Math.floor(fy - gy * 14);
         const h = hash(gx, gy);
-        let c: number = C.marHondo;
-        const hondo = Math.sin(lat * 0.21 + 1.3) * Math.sin(lon * 0.17) + Math.sin(lat * 0.5 + lon * 0.3) * 0.3;
-        if (hondo < -0.75 && (x + y) % 2) c = C.abismo;
-        if (h < 0.14 && ly === 3 && lx >= 1 && lx <= 3 + Math.floor(h * 20)) c = C.mar;
-        else if (h > 0.93 && ly === 3 && (lx === 2 || lx === 3)) c = C.bajio;
-        if (al < LAT_RUTA) {
-          const corriente = Math.sin(lat * 1.3 + Math.sin(lon * 0.09) * 3);
-          if (corriente > 0.95 && (x + y) % 2) c = C.mar;
-        } else if (al < LAT_CALMA) {
-          c = h < 0.2 && ly === 3 && lx >= 1 && lx <= 4 ? C.espuma : C.bajio;
-          if (al < LAT_RUTA + 0.4 || al > LAT_CALMA - 0.4) c = (x + y) % 2 ? C.bajio : C.espuma;
-        }
-        if (al > 79) c = h < 0.5 ? C.hueso : C.espuma;
+        const ola = h < 0.16 && ly === 7 && lx > 3 + h * 30 && lx < 12 + h * 60;
+        // Degradado suave (sin tramas): dos tonos de azul mezclados
+        const t = 0.5 + 0.5 * Math.sin(lat * 0.11 + 1.3) * Math.sin(lon * 0.08);
+        let c: [number, number, number] = [MAR[0] + (MAR2[0] - MAR[0]) * t, MAR[1] + (MAR2[1] - MAR[1]) * t, MAR[2] + (MAR2[2] - MAR[2]) * t];
+        if (ola) c = OLA;
+        if (al >= LAT_RUTA && al < LAT_CALMA) c = ola ? CALMA_OLA : CALMA;
+        if (al > 79) c = HIELO;
         const dc = distanciaContinente(lon, lat);
         const ancho = ANCHO_CONTINENTE + Math.sin(lat * 0.7) * 0.6;
         if (dc < ancho) {
-          const t = dc / ancho;
-          c = t < 0.25 ? (h < 0.6 ? C.hueso : C.niebla) : t < 0.7 ? (h < 0.15 ? C.selva : h > 0.9 ? C.sombraVioleta : C.piedra) : h < 0.4 ? C.hoja : C.sombraVioleta;
-          if (t > 0.93) c = C.tinta;
-        } else if (dc < ancho + 0.25) c = (x + y) % 2 ? C.bajio : C.espuma;
-        const [r, g, b] = RGB[c - 1];
+          const u = dc / ancho;
+          c = u < 0.25 ? NIEVE : u < 0.7 ? ROCA : u < 0.93 ? VERDE : ROCA2;
+        } else if (dc < ancho + 0.35) c = ORILLA;
         const i = (y * W + x) * 4;
-        d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = 255;
+        d[i] = c[0]; d[i + 1] = c[1]; d[i + 2] = c[2]; d[i + 3] = 255;
       }
     }
     fondo = img;
@@ -240,6 +237,19 @@ export function crearMapa(
     const sombras: [number, number, number][] = [];
     const enEscena = new Map<number, { x: number; y: number; s: number }>();
 
+    // Halo de agua clara alrededor de cada isla (suave, sin tramas)
+    for (const isla of islas) {
+      if (isla.bioma === 'flotante') continue;
+      const [x, y] = aPantalla(isla.lat, isla.lon);
+      const rad = (isla.radio / FRACCION_TIERRA) * k * 1.15;
+      if (rad < 2.5 || x + rad < 0 || x - rad > W || y + rad < 0 || y - rad > H) continue;
+      const g = ctx.createRadialGradient(x, y, rad * 0.45, x, y, rad);
+      g.addColorStop(0, 'rgba(150,222,244,0.95)');
+      g.addColorStop(0.55, 'rgba(110,196,236,0.6)');
+      g.addColorStop(1, 'rgba(70,150,212,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+    }
     // Islas
     for (const isla of islas) {
       const [x, y] = aPantalla(isla.lat, isla.lon);

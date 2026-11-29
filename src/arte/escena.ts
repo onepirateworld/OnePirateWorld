@@ -276,7 +276,7 @@ export function escenario(isla: IslaParaDibujar & { radio: number }): Escenario 
   }
   if (b === 'ruinas' || b === 'flotante') {
     poner(templo(), 46, 0.45);
-    if (b === 'ruinas') for (let i = 0; i < 6 + isla.radio * 3; i++) poner(columna(r() < 0.6), 7, 0.85);
+    if (b === 'ruinas') for (let i = 0; i < 3 + isla.radio * 1.5; i++) poner(columna(r() < 0.6), 7, 0.85);
   }
   if (b === 'desierto') {
     const ax = -centro[0] * 0.6, ay = -centro[1] * 0.6;
@@ -286,13 +286,14 @@ export function escenario(isla: IslaParaDibujar & { radio: number }): Escenario 
     for (let i = 0; i < area / 14000; i++) poner(cactus(), 7, 0.88);
     for (let i = 0; i < area / 20000; i++) poner(roca(false), 8, 0.88);
   }
-  const arboles = { tropical: area / 5200, ciudad: area / 14000, nevada: area / 6000, desierto: 0, volcanica: area / 30000, ruinas: area / 6000, flotante: area / 6000 }[b];
+  // Menos árboles que antes: islas más despejadas y cómodas a la vista
+  const arboles = { tropical: area / 13000, ciudad: area / 30000, nevada: area / 14000, desierto: 0, volcanica: area / 60000, ruinas: area / 15000, flotante: area / 14000 }[b];
   for (let i = 0; i < arboles; i++) {
     const s = b === 'nevada' ? pino() : b === 'tropical' && r() < 0.25 ? palmera(r) : arbol(r);
     poner(s, 19, b === 'tropical' ? 0.88 : 0.86, 0);
   }
-  if (b === 'tropical' || b === 'ruinas') for (let i = 0; i < area / 16000; i++) poner(palmera(r), 9, 0.95, 0.82);
-  for (let i = 0; i < area / 30000; i++) poner(roca(false), 8, 0.92, 0.75);
+  if (b === 'tropical' || b === 'ruinas') for (let i = 0; i < area / 30000; i++) poner(palmera(r), 9, 0.95, 0.82);
+  for (let i = 0; i < area / 60000; i++) poner(roca(false), 8, 0.92, 0.75);
 
   // Sitios libres para personajes: cerca del pueblo primero
   for (let k = 0; k < 500 && esc.sitios.length < 40; k++) {
@@ -330,18 +331,9 @@ export function sueloEscena(isla: IslaParaDibujar & { radio: number }): Lienzo {
   for (let y = 0; y < tam; y++) for (let x = 0; x < tam; x++) {
     const dx = x + 0.5 - c, dy = y + 0.5 - c;
     const v = Math.hypot(dx, dy) / (R * forma(Math.atan2(dy, dx)));
-    if (v < 1 - anchoArena) {
-      // hierba con manchas grandes (celdas de 6 px) y algún punto
-      // hierba con matas (zonas de puntos) y briznas sueltas
-      const mancha = Math.sin(x / 23 + isla.id) * Math.cos(y / 19 - isla.id) > 0.6 && (x + 2 * y) % 5 === 0;
-      const brizna = r() < 0.012;
-      L.px(x, y, mancha || brizna ? P[2] : P[1]);
-      if (brizna) L.px(x, y - 1, P[2]);
-    } else if (v < 1) L.px(x, y, v > 1 - anchoArena * 0.25 && (x + y) % 2 ? SOMBRA[P[0]] : P[0]);
-    else if (b === 'flotante') { if (v < 1.15 && (x + y) % 2 === 0) L.px(x, y, C.hueso); }
-    else if (v < 1 + 6 / R) L.px(x, y, (x >> 1) % 2 === (y >> 1) % 2 ? C.espuma : C.bajio);
-    else if (v < 1.22) L.px(x, y, C.bajio);
-    else if (v < 1.3 && (x + y) % 2) L.px(x, y, C.bajio);
+    if (v < 1 - anchoArena) L.px(x, y, P[1]);          // hierba lisa
+    else if (v < 1) L.px(x, y, P[0]);                    // arena lisa
+    else if (b === 'flotante' && v < 1.1) L.px(x, y, C.hueso);
   }
   // Caminos de tierra
   const colorCamino = b === 'desierto' ? C.maderaClara : b === 'nevada' ? C.niebla : b === 'volcanica' ? C.sombraVioleta : C.arena;
