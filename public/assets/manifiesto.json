@@ -172,48 +172,48 @@
           "nombre": "Capitán de casaca",
           "descripcion": "Tricornio, casaca con solapas doradas, barba y parche.",
           "archivo": "personajes/capitan.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         },
         {
           "id": "grumete",
           "nombre": "Grumete de paja",
           "descripcion": "Sombrero de paja, chaleco sin camisa, bombacho y sandalias.",
           "archivo": "personajes/grumete.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         },
         {
           "id": "contramaestre",
           "nombre": "Contramaestre",
           "descripcion": "Rapado, bigote, camiseta a rayas, garfio y pipa.",
           "archivo": "personajes/contramaestre.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         },
         {
           "id": "capitana",
           "nombre": "Capitana del bicornio",
           "descripcion": "Melena roja, bicornio de capitana y casaca azul.",
           "archivo": "personajes/capitana.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         },
         {
           "id": "artillera",
           "nombre": "Artillera",
           "descripcion": "Trenza, pañuelo atado a la cabeza, camisa y chaleco verde.",
           "archivo": "personajes/artillera.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         },
         {
           "id": "navegante",
           "nombre": "Navegante",
           "descripcion": "Moño alto, chaleco sin camisa, bombacho y lunar.",
           "archivo": "personajes/navegante.png",
-          "ancho": 34,
-          "alto": 34
+          "ancho": 32,
+          "alto": 32
         }
       ]
     },

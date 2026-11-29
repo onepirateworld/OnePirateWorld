@@ -76,7 +76,7 @@ export async function iniciarCombate(
   const infoYo = raiz.querySelector<HTMLElement>('.combate-info.yo')!;
 
   const bg = fondo(opciones.bioma);
-  const spriteRival = aCanvas(dibujarPersonaje(rival.aspecto).voltear());   // el rival mira hacia ti
+  const spriteRival = aCanvas(dibujarPersonaje(rival.aspecto));
   const spriteYo = aCanvas(dibujarPersonajeEspalda(jugador.aspecto));
   const est: [Estado, Estado] = [{ dx: -200, dy: 0, visible: true, alfa: 1 }, { dx: 200, dy: 0, visible: true, alfa: 1 }];
   let efectos: { anim: Anim; t0: number; de: 0 | 1 }[] = [];
