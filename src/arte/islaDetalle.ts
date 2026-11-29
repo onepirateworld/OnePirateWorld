@@ -43,6 +43,13 @@ export function dibujarIslaMapa(isla: IslaParaDibujar, tam: number): Lienzo {
 }
 
 const canvasDeLienzo = new WeakMap<Lienzo, HTMLCanvasElement>();
+const gruesos = new WeakMap<Lienzo, HTMLCanvasElement>();
+/** Canvas del objeto en versión gruesa (mitad de resolución, contorno grueso). Se dibuja al doble de tamaño. */
+export function canvasGrueso(L: Lienzo): HTMLCanvasElement {
+  let cv = gruesos.get(L);
+  if (!cv) { cv = lienzoACanvas(L.grueso(C.tinta)); gruesos.set(L, cv); }
+  return cv;
+}
 export function lienzoACanvas(L: Lienzo): HTMLCanvasElement {
   let cv = canvasDeLienzo.get(L);
   if (!cv) {

@@ -112,6 +112,32 @@ export class Lienzo {
       }
   }
 
+  /**
+   * Versión «gruesa» a la mitad de resolución: cada 2×2 píxeles se vuelven uno (el color que más sale),
+   * y se le pone otra vez un contorno. Al dibujarla al doble de tamaño los píxeles y el contorno se ven
+   * el doble de grandes: más pixel art, menos «redondo».
+   */
+  grueso(contorno: number | null): Lienzo {
+    const m = contorno === null ? 0 : 1;   // margen para el contorno
+    const w = Math.ceil(this.w / 2) + 2 * m, h = Math.ceil(this.h / 2) + 2 * m;
+    const L = new Lienzo(w, h);
+    for (let y = 0; y < h - 2 * m; y++) for (let x = 0; x < w - 2 * m; x++) {
+      const cuenta = new Map<number, number>();
+      let vacios = 0;
+      for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+        const c = this.get(2 * x + dx, 2 * y + dy);
+        if (!c) vacios++;
+        else if (c !== contorno) cuenta.set(c, (cuenta.get(c) ?? 0) + 1);
+      }
+      if (vacios >= (m ? 3 : 2) || !cuenta.size) continue;
+      let mejor = 0, n = 0;
+      for (const [c, k] of cuenta) if (k > n) { mejor = c; n = k; }
+      L.d[(y + m) * w + x + m] = mejor;
+    }
+    if (contorno !== null) L.contorno(contorno);
+    return L;
+  }
+
   /** Copia otro lienzo encima (0 = no pinta). */
   pegar(otro: Lienzo, ox: number, oy: number) {
     for (let y = 0; y < otro.h; y++)

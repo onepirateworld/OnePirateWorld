@@ -101,12 +101,17 @@ function templo(): Lienzo {
 }
 
 function arbol(r: () => number): Lienzo {
+  // Copa hecha de varios «bultos» de verde mate (sin brillo), como un racimo
   const L = new Lienzo(46, 54);
-  L.rect(20, 34, 6, 19, C.corteza); L.rect(21, 34, 2, 19, C.madera);
-  L.elipse(23, 21, 21, 18, C.selva);
-  L.elipse(21, 18, 17, 14, C.hoja);
-  L.elipse(17, 13, 8, 6, C.brote);
-  for (let i = 0; i < 10; i++) L.pxSobre(6 + Math.floor(r() * 34), 6 + Math.floor(r() * 26), C.selva);
+  L.rect(20, 38, 6, 15, C.corteza); L.rect(20, 38, 2, 15, C.madera);
+  const bultos: [number, number, number][] = [[23, 12, 9], [13, 20, 9], [33, 20, 9], [18, 29, 9], [29, 29, 9]];
+  if (r() < 0.5) bultos.push([23, 22, 10]);
+  // De atrás hacia delante: cada bulto tapa al de detrás y se ve su borde oscuro
+  for (const [x, y, rr] of bultos.sort((p, q) => p[1] - q[1])) {
+    const dx = (r() - 0.5) * 2;
+    L.elipse(x + dx, y, rr, rr * 0.9, C.selva);
+    L.elipse(x + dx - 1, y - 1.5, rr - 2, rr * 0.9 - 2.5, C.hoja);
+  }
   return terminar(L);
 }
 

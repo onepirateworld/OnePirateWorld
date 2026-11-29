@@ -4,7 +4,7 @@ import { Lienzo } from '../arte/lienzo';
 import { PALETA, C, hexARgb } from '../arte/paleta';
 import { dibujarPersonaje, type AspectoPersonaje } from '../arte/personajes';
 import { BARCOS_PRUEBA, dibujarBarco, type AspectoBarco } from '../arte/barcos';
-import { FRACCION_TIERRA, lienzoACanvas, spriteIsla } from '../arte/islaDetalle';
+import { FRACCION_TIERRA, canvasGrueso, lienzoACanvas, spriteIsla } from '../arte/islaDetalle';
 import { diametroEscena, escenario, sueloEscena } from '../arte/escena';
 
 /** A partir de esta escala la isla se dibuja como escena (casas y árboles de verdad). */
@@ -13,7 +13,7 @@ const suelos = new Map<number, HTMLCanvasElement>();
 function sueloCanvas(isla: IslaMundo) {
   let cv = suelos.get(isla.id);
   if (!cv) {
-    cv = lienzoACanvas(sueloEscena(isla));
+    cv = lienzoACanvas(sueloEscena(isla).grueso(null));   // a media resolución: orillas en escalones de píxel
     suelos.set(isla.id, cv);
     if (suelos.size > 10) suelos.delete(suelos.keys().next().value!);
   }
@@ -261,17 +261,17 @@ export function crearMapa(
       if (s >= UMBRAL_ESCENA) {
         // De cerca: suelo grande y objetos de verdad
         const suelo = sueloCanvas(isla);
-        const ts = Math.round(suelo.width * s);
+        const ts = Math.round(suelo.width * 2 * s);
         ctx.drawImage(suelo, Math.round(x - ts / 2), Math.round(y - ts / 2), ts, ts);
         enEscena.set(isla.id, { x, y, s });
         for (const o of escenario(isla).objetos) {
           if (o.sprite.w < 2) continue;
-          const sp = lienzoACanvas(o.sprite);
+          const sp = canvasGrueso(o.sprite);          // píxeles el doble de grandes y contorno grueso
           const ox = x + o.x * s, oy = y + o.y * s;
-          const w = Math.round(sp.width * s), h = Math.round(sp.height * s);
+          const w = Math.round(sp.width * 2 * s), h = Math.round(sp.height * 2 * s);
           if (ox + w < 0 || ox - w > W || oy - h > H || oy + 10 < 0) continue;
           if (o.sombra) sombras.push([ox, oy, o.sombra * s]);
-          capas.push({ y: oy, pintar: () => ctx.drawImage(sp, Math.round(ox - w / 2), Math.round(oy - h + 2 * s), w, h) });
+          capas.push({ y: oy, pintar: () => ctx.drawImage(sp, Math.round(ox - w / 2), Math.round(oy - h + 4 * s), w, h) });
         }
       } else {
         ctx.drawImage(spriteIsla(isla, tam), Math.round(x - t / 2), Math.round(y - t / 2), t, t);
