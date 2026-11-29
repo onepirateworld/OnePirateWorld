@@ -819,7 +819,7 @@ export function crearPaneles(acc: Acciones) {
           <li><b>⚔ Pelear</b>: busca un rival en la isla donde está.</li>
           <li><b>💪 Entrenar</b>, <b>🔍 Explorar</b> (oro y rumores de frutas) y <b>💤 Descansar</b>.</li></ul>
           <p>El botón <b>◎</b> te lleva hasta tu personaje en el mapa.</p>`)}
-        ${sec('sonido', '🔊 Sonido y música', `<p>El juego tiene efectos (golpes, curas, monedas, subir de nivel, victoria…), una tonada marinera y el ruido de las olas. Todo está hecho para el juego.</p>
+        ${sec('sonido', '🔊 Sonido y música', `<p>El juego tiene efectos (golpes, cortes, disparos, magia, bloqueos, esquivas, curas, monedas, subir de nivel, victoria…), una tonada marinera y el ruido de las olas. En los combates (también en los entrenamientos) el mar se calla y suena una <b>música de batalla</b> propia; si tu vida baja mucho, oirás un pitido de aviso. Todo está hecho para el juego.</p>
           <p>Suena después de tocar la pantalla por primera vez (los navegadores no dejan sonar nada antes). Puedes apagar los sonidos o la música por separado en <b>Más</b>.</p>`)}
         ${sec('arbol', '🌳 Árbol de técnicas', `<p>Cada estilo de combate (espadachín, luchador, tirador, navegante, médico, cocinero, científico) tiene su <b>árbol de técnicas</b> con 4 escalones: niveles <b>5, 12, 20 y 30</b>.</p>
           <p>En cada escalón eliges <b>una de dos ramas</b> (por ejemplo, Velocidad o Fuerza) y la otra se cierra para siempre: así no hay dos personajes iguales. Las eliges en <b>Arsenal → 🌳 Árbol</b>, y en combate salen con el botón verde <b>«Estilo»</b>. Las de espadachín, luchador y tirador necesitan esa arma en la mano.</p>`)}

@@ -4,7 +4,7 @@ import { Lienzo } from '../arte/lienzo';
 import { C, PALETA } from '../arte/paleta';
 import { dibujarPersonaje, dibujarPersonajeEspalda } from '../arte/personajes';
 import type { BiomaIsla } from '../mundo/geografia';
-import { sonido } from '../sonido';
+import { empezarCombate, sonido, terminarCombate } from '../sonido';
 import { Combate, armasParaCambiar, habilidadesActivas, tecnicasArma, tecnicasEstilo, tecnicasFruta, type Accion, type Luchador, type Paso } from './motor';
 import { arma } from '../datos/arsenal';
 import { pintarAnim, DURACION_ANIM } from './animaciones';
@@ -55,6 +55,7 @@ export async function iniciarCombate(
   opciones: { bioma: BiomaIsla; motivo: string; alTerminar: (ganador: 0 | 1 | null, combate: Combate) => string[]; sinHuir?: boolean },
 ) {
   const combate = new Combate(jugador, rival);
+  empezarCombate();
   const raiz = document.createElement('div');
   raiz.className = 'combate';
   raiz.innerHTML = `
@@ -129,6 +130,7 @@ export async function iniciarCombate(
     for (let i = 0; i < t.length; i++) {
       if (saltar) { texto.textContent = t; break; }
       texto.textContent = t.slice(0, i + 1);
+      if (i % 3 === 0 && t[i] !== ' ') sonido.letra();
       await espera(18);
     }
     saltar = false;
@@ -143,11 +145,22 @@ export async function iniciarCombate(
 
   async function reproducir(p: Paso) {
     switch (p.tipo) {
-      case 'texto': await decir(p.texto); break;
+      case 'texto': {
+        const x = p.texto;
+        if (x.includes('parar el golpe') || x.includes('para buena parte') || x.includes('en guardia')) sonido.bloqueo();
+        else if (x.includes('esquiva')) sonido.esquiva();
+        else if (x.includes(' sube.')) sonido.mejora();
+        else if (x.includes('casi no ve')) sonido.bajada();
+        else if (x === '¡Falla!') sonido.fallo();
+        else if (x.includes('impactos!')) sonido.golpe(true);
+        await decir(x);
+        break;
+      }
       case 'anim': {
         const s = est[p.quien];
         const dir = p.quien === 0 ? [1, -1] : [-1, 1];
         efectos.push({ anim: p.anim, t0: performance.now(), de: p.quien });
+        sonido.ataque(p.anim.forma);
         if (p.mov === 'salto') {
           for (let k = 0; k <= 10; k++) { const f = k / 10; s.dx = dir[0] * Math.sin(f * Math.PI) * 40 * f; s.dy = -Math.sin(f * Math.PI) * 30; await espera(DURACION_ANIM / 12); }
           s.dx = 0; s.dy = 0;
@@ -164,11 +177,12 @@ export async function iniciarCombate(
         for (let k = 0; k < 6; k++) { s.visible = k % 2 === 1; s.dx = k % 2 ? 2 : -2; await espera(60); }
         s.visible = true; s.dx = 0;
         await animarVida(p.quien, combate.l[p.quien].vida);
+        if (p.quien === 0 && combate.l[0].vida > 0 && combate.l[0].vida < combate.l[0].vidaMax * 0.25) sonido.vidaBaja();
         break;
       }
       case 'cura': sonido.cura(); await animarVida(p.quien, combate.l[p.quien].vida); break;
-      case 'arma': { const s = est[p.quien]; for (let k = 0; k < 3; k++) { s.alfa = 0.4; await espera(70); s.alfa = 1; await espera(70); } break; }
-      case 'fin': if (p.ganador === 0) sonido.victoria(); else if (p.ganador === 1) sonido.derrota(); break;
+      case 'arma': { sonido.cambioArma(); const s = est[p.quien]; for (let k = 0; k < 3; k++) { s.alfa = 0.4; await espera(70); s.alfa = 1; await espera(70); } break; }
+      case 'fin': if (p.ganador === 0) sonido.victoria(); else if (p.ganador === 1) sonido.derrota(); else sonido.huir(); break;
     }
     pintarInfo();
   }
@@ -213,6 +227,7 @@ export async function iniciarCombate(
   menu.addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest('button');
     if (!b || b.disabled) return;
+    sonido.menu();
     const d = b.dataset;
     if (d.m === 'atacar' || d.m === 'habilidad' || d.m === 'estilo' || d.m === 'fruta' || d.m === 'arma' || d.m === 'bolsa') mostrarMenu(d.m);
     else if (d.o) elegir({ tipo: 'objeto', item: d.o as 'grog' | 'botiquin' });
@@ -256,5 +271,6 @@ export async function iniciarCombate(
   raiz.classList.add('saliendo');
   await espera(250);
   raiz.remove();
+  terminarCombate();
 }
 
