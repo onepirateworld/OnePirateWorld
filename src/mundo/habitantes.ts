@@ -63,7 +63,11 @@ const NIVEL_ZONA: Partial<Record<IdZona, [number, number]>> = {
 };
 
 const botsCache = new Map<number, Bot[]>();
-export function botsDelMar(mar: number, cantidad = 70): Bot[] {
+/**
+ * Todos los bots que se generan en un mar (siempre los mismos). Las tripulaciones sacan de aquí
+ * sus bots piratas; el resto del juego usa botsDelMar, que deja menos piratas que marines.
+ */
+export function botsGenerados(mar: number, cantidad = 70): Bot[] {
   const hecho = botsCache.get(mar);
   if (hecho) return hecho;
   const islas = islasDelMundo();
@@ -89,6 +93,33 @@ export function botsDelMar(mar: number, cantidad = 70): Bot[] {
   }
   botsCache.set(mar, bots);
   return bots;
+}
+
+// --- Menos piratas que marines: solo se ven unos pocos piratas (los de las tripulaciones siempre).
+const PIRATAS_MENOS_QUE_MARINES = 6;
+const ordenPiratas = new Map<number, { orden: Bot[]; maximo: number }>();
+function piratasDe(mar: number) {
+  let o = ordenPiratas.get(mar);
+  if (!o) {
+    const todos = botsGenerados(mar);
+    const h = (x: string) => { let v = 7; for (const ch of x) v = (v * 31 + ch.charCodeAt(0)) >>> 0; return v; };
+    const marines = todos.filter((b) => b.bando === 'marine').length;
+    o = { orden: todos.filter((b) => b.bando === 'pirata').sort((a, b) => h(a.id) - h(b.id)), maximo: Math.max(6, marines - PIRATAS_MENOS_QUE_MARINES) };
+    ordenPiratas.set(mar, o);
+  }
+  return o;
+}
+/** Lo registra tripulaciones.ts: qué bots están en alguna tripulación de ese mar. */
+let enTripulaciones: (mar: number) => Set<string> = () => new Set();
+export function registrarBotsDeTripulaciones(f: (mar: number) => Set<string>) { enTripulaciones = f; }
+
+/** Los bots que hay en el mundo: menos piratas que marines (los de las tripulaciones nunca desaparecen). */
+export function botsDelMar(mar: number): Bot[] {
+  const { orden, maximo } = piratasDe(mar);
+  const trip = enTripulaciones(mar);
+  const visibles = new Set(orden.filter((b) => trip.has(b.id)).map((b) => b.id));
+  for (const b of orden) { if (visibles.size >= maximo) break; visibles.add(b.id); }
+  return botsGenerados(mar).filter((b) => b.bando !== 'pirata' || visibles.has(b.id));
 }
 
 /** Dónde está un bot ahora: un rato en cada isla y el resto navegando. */

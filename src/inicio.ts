@@ -437,7 +437,7 @@ async function pelearCon(bot: Bot, motivo: string, guardian = false, entrenamien
   let frutaGanada = false;
   const isla = islaDePersonaje(p);
   await iniciarCombate(jugador, rival, {
-    bioma: isla.bioma, motivo, sinHuir: tieneCodigo(p, 'nunca-huye'),
+    bioma: isla.bioma, motivo, sinHuir: tieneCodigo(p, 'nunca-huye'), fantasma: !!fantasma,
     alTerminar: (ganador) => {
       const yo = personajeActivo()!;
       const registro = [...(yo.registro ?? [])];
@@ -1122,6 +1122,10 @@ requestAnimationFrame(() => {
   mapa = crearMapa($('#mapa'), islasDelMundo(), {
     marcadores,
     alAlejar: (lat, lon) => volverAlGlobo(lat, lon),
+    barcoFantasma: () => {
+      const e = eventoActual(marActual());
+      return e?.tipo === 'fantasma' && e.isla ? { lat: e.isla.lat - e.isla.radio * 1.25, lon: e.isla.lon + e.isla.radio * 0.9 } : null;
+    },
     alTocar: (m, isla) => {
       if (isla && !m && miEstado?.creador && teleMapa()) { void teletransportar(isla); if (eligiendoDestino) return; }
       else if (eligiendoDestino && isla) { zarpar(isla); return; }

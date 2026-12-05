@@ -5,6 +5,7 @@ import { C, PALETA } from '../arte/paleta';
 import { dibujarPersonaje, dibujarPersonajeEspalda } from '../arte/personajes';
 import type { BiomaIsla } from '../mundo/geografia';
 import { empezarCombate, sonido, terminarCombate } from '../sonido';
+import { dibujarFantasma } from '../arte/fantasma';
 import { Combate, armasParaCambiar, habilidadesActivas, tecnicasArma, tecnicasEstilo, tecnicasFruta, type Accion, type Luchador, type Paso } from './motor';
 import { arma } from '../datos/arsenal';
 import { pintarAnim, DURACION_ANIM } from './animaciones';
@@ -52,7 +53,7 @@ interface Estado { dx: number; dy: number; visible: boolean; alfa: number }
 export async function iniciarCombate(
   jugador: Luchador,
   rival: Luchador,
-  opciones: { bioma: BiomaIsla; motivo: string; alTerminar: (ganador: 0 | 1 | null, combate: Combate) => string[]; sinHuir?: boolean },
+  opciones: { bioma: BiomaIsla; motivo: string; alTerminar: (ganador: 0 | 1 | null, combate: Combate) => string[]; sinHuir?: boolean; fantasma?: boolean },
 ) {
   const combate = new Combate(jugador, rival);
   empezarCombate();
@@ -78,7 +79,7 @@ export async function iniciarCombate(
   const infoYo = raiz.querySelector<HTMLElement>('.combate-info.yo')!;
 
   const bg = fondo(opciones.bioma);
-  const spriteRival = aCanvas(dibujarPersonaje(rival.aspecto));
+  const spriteRival = aCanvas(opciones.fantasma ? dibujarFantasma() : dibujarPersonaje(rival.aspecto));
   const spriteYo = aCanvas(dibujarPersonajeEspalda(jugador.aspecto));
   const est: [Estado, Estado] = [{ dx: -200, dy: 0, visible: true, alfa: 1 }, { dx: 200, dy: 0, visible: true, alfa: 1 }];
   let efectos: { anim: Anim; t0: number; de: 0 | 1 }[] = [];
@@ -93,8 +94,10 @@ export async function iniciarCombate(
     const respira = (i: number) => Math.round(Math.sin(t / 500 + i) * 1);
     // Rival (al fondo, ×2)
     if (est[1].visible) {
-      ctx.globalAlpha = est[1].alfa;
-      ctx.drawImage(spriteRival, 140 + est[1].dx, 12 + est[1].dy + respira(1), 64, 64);
+      // El Capitán Fantasma flota y parpadea, medio transparente
+      const flota = opciones.fantasma ? Math.round(Math.sin(t / 380) * 3) - 4 : 0;
+      ctx.globalAlpha = est[1].alfa * (opciones.fantasma ? 0.72 + 0.18 * Math.sin(t / 230) : 1);
+      ctx.drawImage(spriteRival, 140 + est[1].dx, 12 + est[1].dy + respira(1) + flota, 64, 64);
     }
     // Jugador (delante, de espaldas, ×3)
     if (est[0].visible) {

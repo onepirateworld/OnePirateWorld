@@ -2,7 +2,7 @@
 // Los bots se van uniendo solos con el tiempo (reparto fijo para que todos vean lo mismo).
 import { personajes, personajesDeOtros, type PersonajeGuardado } from '../cuenta';
 import { estado, type FilaTripulacion } from '../servidor';
-import { botsDelMar, type Bot } from './habitantes';
+import { botsGenerados, registrarBotsDeTripulaciones, type Bot } from './habitantes';
 import { recompensa } from './cronica';
 import { COLORES_BARCO } from '../arte/barcos';
 
@@ -17,7 +17,7 @@ const hash = (s: string) => { let h = 0; for (const c of s) h = (h * 31 + c.char
 
 /** Qué bots hay en cada tripulación del mar (cada bot solo en una). */
 export function botsDeTripulaciones(mar: number, ahora = Date.now()): Map<string, Bot[]> {
-  const piratas = botsDelMar(mar).filter((b) => b.bando === 'pirata');
+  const piratas = botsGenerados(mar).filter((b) => b.bando === 'pirata');
   const libres = new Set(piratas.map((b) => b.id));
   const r = new Map<string, Bot[]>();
   for (const t of tripulacionesDelMar(mar)) {           // por orden de fundación
@@ -30,6 +30,17 @@ export function botsDeTripulaciones(mar: number, ahora = Date.now()): Map<string
   }
   return r;
 }
+
+// Para que botsDelMar sepa qué bots piratas están en tripulaciones (y no los esconda). Caché de 2 s.
+const cacheTrip = new Map<number, { t: number; ids: Set<string> }>();
+registrarBotsDeTripulaciones((mar) => {
+  const ahora = Date.now();
+  const c = cacheTrip.get(mar);
+  if (c && ahora - c.t < 2000) return c.ids;
+  const ids = new Set([...botsDeTripulaciones(mar, ahora).values()].flat().map((b) => b.id));
+  cacheTrip.set(mar, { t: ahora, ids });
+  return ids;
+});
 
 /** Jugadores (los tuyos y los de otros) que están en una tripulación. */
 export function jugadoresDe(t: FilaTripulacion): PersonajeGuardado[] {

@@ -4,6 +4,7 @@ import { Lienzo } from '../arte/lienzo';
 import { PALETA, C, hexARgb } from '../arte/paleta';
 import { dibujarPersonaje, type AspectoPersonaje } from '../arte/personajes';
 import { BARCOS_PRUEBA, dibujarBarco, type AspectoBarco } from '../arte/barcos';
+import { dibujarBarcoFantasma } from '../arte/fantasma';
 import { FRACCION_TIERRA, canvasGrueso, lienzoACanvas, spriteIsla } from '../arte/islaDetalle';
 import { diametroEscena, escenario, sueloEscena } from '../arte/escena';
 
@@ -86,6 +87,8 @@ export function crearMapa(
     marcadores: () => Marcador[];
     alAlejar: (lat: number, lon: number) => void;
     alTocar: (m: Marcador | null, isla: IslaMundo | null) => void;
+    /** Dónde está anclado el barco fantasma (durante su evento), o null. */
+    barcoFantasma?: () => { lat: number; lon: number } | null;
   },
 ): Mapa {
   const lienzo = document.createElement('canvas');
@@ -116,6 +119,7 @@ export function crearMapa(
     if (!b) { const L = dibujarBarco(tipo, navio); b = { der: aCanvas(L), izq: aCanvas(L.voltear()) }; barcosPropios.set(clave, b); }
     return b;
   };
+  const barcoFantasma = aCanvas(dibujarBarcoFantasma().voltear());
   const spritesPersonaje = new Map<string, HTMLCanvasElement>();
   const spritePersonaje = (m: Marcador, izq = false) => {
     const clave = `${m.id}:${izq ? 'i' : 'd'}:${JSON.stringify(m.aspecto).length}`;
@@ -304,6 +308,21 @@ export function crearMapa(
         if (x > -50 && x < W + 50 && y > -20 && y < H + 20) etiqueta(`z${z.id}`, z.nombre, x, y, `etq-zona etq-${z.id}`);
       }
     }
+
+    // Barco fantasma anclado junto a su isla (translúcido y parpadeando)
+    try {
+      const bf = opciones.barcoFantasma?.();
+      if (bf) {
+        const [x, y] = aPantalla(bf.lat, bf.lon);
+        const esc = Math.min(2, Math.max(0.34, k / 230));
+        const w = Math.max(8, Math.round(barcoFantasma.width * esc)), h = Math.max(6, Math.round(barcoFantasma.height * esc));
+        if (x > -w && x < W + w && y > -h && y < H + h) {
+          const balanceo = Math.round(Math.sin(ahora / 700) * 2 * esc);
+          const alfa = 0.55 + 0.2 * Math.sin(ahora / 350);
+          capas.push({ y, pintar: () => { ctx.globalAlpha = alfa; ctx.drawImage(barcoFantasma, Math.round(x - w / 2), Math.round(y - h + balanceo), w, h); ctx.globalAlpha = 1; } });
+        }
+      }
+    } catch (e) { avisarFallo('barco fantasma', e); }
 
     // Personajes y barcos
     const escGlobal = Math.min(2, Math.max(0.34, k / 230));
